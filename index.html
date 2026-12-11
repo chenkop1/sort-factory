@@ -1,0 +1,1847 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>מפעל המיון: if בתלת מימד</title>
+<script>try{const d=document.documentElement,ls=localStorage;
+if(ls.getItem('sortFactory.skin')==='light')d.setAttribute('data-skin','light');
+const z=parseFloat(ls.getItem('sortFactory.zoom'));if(z>0)d.style.setProperty('--ui-zoom',z);
+const w=parseInt(ls.getItem('sortFactory.panelW'),10);if(w>0)d.style.setProperty('--panel-w',w+'px');}catch(e){}</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700&family=Secular+One&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* Layout: header with level chips and theme/help buttons; panel (mission, code, log) on the right, 3D factory floor on the left.
+   Two skins: dark "night shift" (default) and light "day shift", switched with html[data-skin="light"]. */
+:root{
+  --bg:#0e1422; --panel:#151d31; --surface:#1d2740; --line:#2b3857; --line-strong:#4a5c86;
+  --text:#e8edf7; --text-soft:#c9d2e4; --muted:#8f9cb8;
+  --accent:#ffb020; --accent-ink:#ffb020; --good:#3ddc84; --bad:#ff5d5d;
+  --left:#2ec5d3; --right:#ff7a59; --straight:#a78bfa;
+  --top-a:#141c30; --top-b:#10172a; --sunken:#17203a; --sunken2:#141c31; --code-bg:#0e1527;
+  --hint-bg:#2a2412; --hint-line:#6b5518; --hint-text:#ffe2a3;
+  --ed-bg:#0b1120; --ed-bar:#121a2d; --ed-gutter:#0d1426; --ed-gutter-line:#1c2640; --ed-ln:#4f5d7c; --ed-ln-exec:#9fb0d0; --exec-bg:rgba(130,170,255,.07);
+  --syn-text:#dfe6f3; --syn-k:#c792ea; --syn-s:#a5d6a7; --syn-n:#f78c6c; --syn-c:#64739a; --syn-f:#82aaff; --syn-v:#ffcb6b;
+  --ok-bg:#164d31; --ok-fg:#7ff0ad; --bad-bg:#57202a; --bad-fg:#ffadb4; --act-bg:#3a2f12; --act-fg:#ffd27a;
+  --err-bg:#3a161c; --err-fg:#ffd5d9; --err-line:#6b2630; --err-strong:#ffffff;
+  --q-ok-bg:#10291d; --q-ok-line:#1f7a4a; --q-bad-bg:#2b1218; --q-bad-line:#7a2a33;
+  --stage-a:#1a2440; --stage-b:#0e1422; --glass:rgba(10,15,28,.86); --glass-line:#33456c;
+  --backdrop:rgba(8,12,22,.55); --tour-dim:rgba(4,7,14,.68); --shadow:rgba(0,0,0,.45);
+  --display:"Secular One","Rubik",system-ui,sans-serif;
+  --body:"Rubik",system-ui,"Segoe UI",Arial,sans-serif;
+  --mono:"JetBrains Mono",ui-monospace,Consolas,"Courier New",monospace;
+  --ui-zoom:1; --panel-w:450px;
+  color-scheme:dark;
+}
+html[data-skin="light"]{
+  --bg:#eef1f6; --panel:#f6f8fb; --surface:#ffffff; --line:#d6dce7; --line-strong:#a9b5ca;
+  --text:#172036; --text-soft:#38445e; --muted:#66728b;
+  --accent:#ffb020; --accent-ink:#9a5800; --good:#15803d; --bad:#d92d3a;
+  --left:#0a8e9b; --right:#dd5530; --straight:#6d4fe0;
+  --top-a:#ffffff; --top-b:#f2f5f9; --sunken:#f0f3f8; --sunken2:#f7f9fc; --code-bg:#e8ecf3;
+  --hint-bg:#fff6dc; --hint-line:#e6c46a; --hint-text:#684800;
+  --ed-bg:#fcfdfe; --ed-bar:#f1f4f8; --ed-gutter:#f3f5f9; --ed-gutter-line:#e1e6ee; --ed-ln:#a0aabe; --ed-ln-exec:#4e5a76; --exec-bg:rgba(50,90,190,.06);
+  --syn-text:#1b2540; --syn-k:#8a2bc6; --syn-s:#13793b; --syn-n:#c0400b; --syn-c:#8590a6; --syn-f:#1c5bd0; --syn-v:#9c5900;
+  --ok-bg:#d8f4e2; --ok-fg:#11653a; --bad-bg:#fde0e3; --bad-fg:#b0202d; --act-bg:#fff0c9; --act-fg:#875700;
+  --err-bg:#fdecee; --err-fg:#7c1c26; --err-line:#f1b6bd; --err-strong:#55101a;
+  --q-ok-bg:#e3f7ea; --q-ok-line:#6cc28f; --q-bad-bg:#fdebed; --q-bad-line:#eb9aa3;
+  --stage-a:#f4f7fb; --stage-b:#e2e7ef; --glass:rgba(255,255,255,.92); --glass-line:#cdd5e2;
+  --backdrop:rgba(35,45,70,.3); --tour-dim:rgba(18,26,44,.5); --shadow:rgba(30,40,70,.2);
+  color-scheme:light;
+}
+*{box-sizing:border-box;font-variant-ligatures:none;font-feature-settings:"liga" 0,"calt" 0}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--text);font-family:var(--body);font-size:15px;display:grid;grid-template-rows:auto 1fr;overflow:hidden}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,textarea:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+code{font-family:var(--mono);font-size:.92em}
+
+.top{display:flex;align-items:center;gap:16px;padding:10px 18px;border-bottom:1px solid var(--line);background:linear-gradient(180deg,var(--top-a),var(--top-b));flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:12px}
+.logo{font-family:var(--mono);font-weight:600;font-size:18px;width:44px;height:44px;display:grid;place-items:center;border-radius:10px;color:#1a1300;
+  background:repeating-linear-gradient(-45deg,var(--accent) 0 8px,#ffc84d 8px 16px);box-shadow:0 0 0 2px var(--bg),0 0 0 3px var(--accent)}
+.brand h1{font-family:var(--display);font-weight:400;font-size:22px;margin:0;line-height:1.1}
+.brand p{margin:2px 0 0;color:var(--muted);font-size:13px}
+.levels{display:flex;gap:6px;flex-wrap:wrap;margin-inline-start:auto}
+.lv{min-width:36px;height:34px;padding:0 10px;border-radius:8px;border:1px solid var(--line);background:var(--surface);font-weight:500;position:relative}
+.lv:hover{border-color:var(--line-strong)}
+.lv.active{background:var(--accent);color:#1a1300;border-color:var(--accent)}
+.lv.adv{color:var(--straight);border-color:color-mix(in srgb,var(--straight) 55%,var(--line))}
+.lv.adv.active{background:var(--straight);border-color:var(--straight);color:#fff}
+.lv.unlock{border-style:dashed;border-color:var(--straight);color:var(--straight);white-space:nowrap}
+.lv.unlock:hover{background:color-mix(in srgb,var(--straight) 14%,var(--surface))}
+.lvl-num.adv{color:var(--straight);border-color:var(--straight)}
+.lv.done::after{content:"✓";position:absolute;top:-6px;left:-6px;width:16px;height:16px;border-radius:50%;background:var(--good);color:#fff;font-size:10px;display:grid;place-items:center;font-weight:700}
+.top-actions{display:flex;gap:6px;flex-wrap:wrap}
+.fontgrp{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--surface)}
+.fontgrp button{height:32px;min-width:38px;padding:0 8px;border:0;background:none;font-weight:600;line-height:1}
+.fontgrp button+button{border-inline-start:1px solid var(--line)}
+.fontgrp button:hover:not(:disabled){background:var(--sunken)}
+.fontgrp button:disabled{opacity:.35;cursor:default}
+.fontgrp .big{font-size:17px} .fontgrp .small{font-size:13px}
+/* text size: scales every text area except the 3D drawing */
+.top,.panel,.hud,.legend,.queue,.cam-hint,.modal-card{zoom:var(--ui-zoom)}
+.iconbtn{height:34px;padding:0 11px;border-radius:8px;border:1px solid var(--line);background:var(--surface);font-weight:500;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.iconbtn:hover{border-color:var(--line-strong)}
+.iconbtn.round{width:34px;padding:0;justify-content:center;font-weight:700}
+
+.app{display:grid;grid-template-columns:var(--panel-w) 14px minmax(0,1fr);min-height:0}
+.splitter{position:relative;cursor:col-resize;background:var(--sunken);border-inline-start:1px solid var(--line);border-inline-end:1px solid var(--line);display:grid;place-items:center;touch-action:none;outline:none;z-index:2}
+.splitter::before{content:"";position:absolute;inset:0 auto 0 50%;width:2px;transform:translateX(-50%);background:var(--line-strong);opacity:.55}
+.splitter span{position:relative;width:8px;height:64px;border-radius:5px;background:var(--line-strong);box-shadow:0 0 0 2px var(--sunken);transition:background .15s,height .15s}
+.splitter span::after{content:"";position:absolute;inset:22px 2px;background:repeating-linear-gradient(180deg,var(--sunken) 0 2px,transparent 2px 5px);opacity:.8}
+.splitter:hover,.splitter.drag{background:var(--surface)}
+.splitter:hover span,.splitter.drag span,.splitter:focus-visible span{background:var(--accent);height:88px}
+.splitter:hover::before,.splitter.drag::before{background:var(--accent);opacity:.8}
+.splitter:focus-visible{box-shadow:inset 0 0 0 2px var(--accent)}
+body.resizing{cursor:col-resize;user-select:none}
+body.resizing canvas{pointer-events:none}
+.panel{overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:12px;background:var(--panel);min-width:0}
+.panel>*{flex:none}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.mission-head{display:flex;align-items:center;gap:10px}
+.lvl-num{font-family:var(--mono);font-size:12px;color:var(--accent-ink);border:1px solid var(--accent);border-radius:6px;padding:2px 7px}
+.mission h2{font-family:var(--display);font-weight:400;font-size:20px;margin:0;text-wrap:balance}
+.mission p{margin:8px 0;color:var(--text-soft);line-height:1.55}
+.goal{list-style:none;margin:0;padding:0;display:grid;gap:5px}
+.goal li{display:flex;gap:8px;align-items:baseline;line-height:1.5;padding:5px 9px;border-radius:7px;background:var(--sunken);border-inline-start:3px solid var(--accent)}
+.goal code{background:var(--code-bg);border-radius:4px;padding:1px 5px;direction:ltr;unicode-bidi:isolate}
+.c-left{color:var(--left)} .c-right{color:var(--right)} .c-straight{color:var(--straight)}
+.hint{margin-top:9px;padding:8px 10px;border-radius:8px;background:var(--hint-bg);border:1px dashed var(--hint-line);color:var(--hint-text);line-height:1.5}
+.hint code{direction:ltr;unicode-bidi:isolate}
+
+.palette{display:grid;gap:6px}
+.pal-row{display:flex;flex-wrap:wrap;gap:5px;align-items:center}
+.pal-row span.lbl{font-size:12px;color:var(--muted);min-width:52px}
+.tok{font-family:var(--mono);font-size:12.5px;padding:3px 8px;border-radius:6px;border:1px solid var(--line);background:var(--sunken2);direction:ltr;color:var(--syn-text)}
+.tok:hover{border-color:var(--accent)}
+.tok.o{color:var(--syn-text);font-weight:600;min-width:30px}
+.tok.v{color:var(--syn-v)} .tok.s{color:var(--syn-s)} .tok.f{color:var(--syn-f)} .tok.k{color:var(--syn-k)}
+
+.editor-wrap{border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--ed-bg)}
+.editor-bar{display:flex;justify-content:space-between;align-items:center;padding:6px 12px;background:var(--ed-bar);border-bottom:1px solid var(--line);font-size:12px;color:var(--muted)}
+.editor-bar .file{font-family:var(--mono);color:var(--text-soft);direction:ltr}
+.editor-bar{flex-wrap:wrap;gap:4px 10px}
+.bar-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.fmtbtn{height:24px;padding:0 9px;border-radius:6px;border:1px solid var(--line);background:var(--surface);color:var(--text-soft);font-size:12px;font-weight:500}
+.fmtbtn:hover:not(:disabled){border-color:var(--accent);color:var(--text)}
+.fmtbtn:disabled{opacity:.45;cursor:default}
+.fmt-note{position:absolute;top:8px;right:10px;z-index:4;direction:rtl;pointer-events:none;padding:4px 10px;border-radius:7px;background:var(--surface);border:1px solid var(--good);color:var(--good);font-family:var(--body);font-size:12.5px;font-weight:500;box-shadow:0 6px 18px var(--shadow);opacity:0;transform:translateY(-4px);transition:opacity .2s,transform .2s}
+.fmt-note.warn{border-color:var(--accent);color:var(--accent-ink)}
+.fmt-note.show{opacity:1;transform:none}
+.linkbtn{background:none;border:0;color:var(--muted);text-decoration:underline;font-size:12px;padding:0}
+.linkbtn:hover{color:var(--accent-ink)}
+.editor{display:flex;height:310px;position:relative;direction:ltr}
+.gutter-wrap{width:40px;overflow:hidden;background:var(--ed-gutter);border-right:1px solid var(--ed-gutter-line);flex:none}
+.gutter{padding:12px 0;font:13px/22px var(--mono);color:var(--ed-ln);text-align:right}
+.gutter .g{padding-right:8px}
+.gutter .g.cur{color:var(--accent-ink);font-weight:600} .gutter .g.err{color:var(--bad);font-weight:600} .gutter .g.exec{color:var(--ed-ln-exec)}
+.code-area{position:relative;flex:1;overflow:hidden}
+.hl,#code{margin:0;padding:12px 14px;font-family:var(--mono);font-size:14px;line-height:22px;tab-size:4;white-space:pre;letter-spacing:0;font-variant-ligatures:none;border:0}
+.hl{position:absolute;top:0;left:0;min-width:100%;pointer-events:none;color:var(--syn-text);will-change:transform}
+.hl .ln{margin:0 -14px;padding:0 14px;min-height:22px;transition:background .2s,opacity .2s}
+.hl .ln.exec{background:var(--exec-bg)}
+.hl .ln.cur{background:rgba(255,176,32,.2);box-shadow:inset 3px 0 0 var(--accent)}
+.hl .ln.err{background:rgba(255,93,93,.18);box-shadow:inset 3px 0 0 var(--bad)}
+.hl .ln.skip{opacity:.38}
+.hl .k{color:var(--syn-k)} .hl .s{color:var(--syn-s)} .hl .n{color:var(--syn-n)} .hl .c{color:var(--syn-c);font-style:italic} .hl .f{color:var(--syn-f)} .hl .v{color:var(--syn-v)}
+.badge{display:inline-block;margin-left:12px;padding:0 7px;line-height:17px;font-size:11px;font-weight:600;border-radius:4px;vertical-align:1px;font-style:normal}
+.badge.t{background:var(--ok-bg);color:var(--ok-fg)} .badge.f{background:var(--bad-bg);color:var(--bad-fg)}
+.badge.act{background:var(--act-bg);color:var(--act-fg)}
+#code{position:absolute;inset:0;width:100%;height:100%;background:transparent;color:transparent;caret-color:var(--accent-ink);resize:none;outline:none;overflow:auto}
+#code::selection{background:rgba(255,176,32,.3);color:transparent}
+#code[readonly]{cursor:default}
+.ac{position:absolute;z-index:5;margin:0;padding:4px;list-style:none;min-width:190px;max-height:182px;overflow-y:auto;background:var(--surface);border:1px solid var(--line-strong);border-radius:8px;box-shadow:0 10px 28px var(--shadow);font-family:var(--mono);font-size:13.5px}
+.ac[hidden]{display:none}
+.ac li{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:4px 8px;border-radius:5px;cursor:pointer;color:var(--syn-text);white-space:nowrap}
+.ac li.sel{background:color-mix(in srgb,var(--accent) 24%,transparent)}
+.ac li b{font-weight:700;text-decoration:underline;text-underline-offset:3px}
+.ac li .kind{font-family:var(--body);font-size:11.5px;color:var(--muted);direction:rtl}
+.ac .v{color:var(--syn-v)} .ac .f{color:var(--syn-f)} .ac .k{color:var(--syn-k)} .ac .s{color:var(--syn-s)}
+.errbox{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;background:var(--err-bg);color:var(--err-fg);border-bottom:1px solid var(--err-line);line-height:1.55;font-size:14.5px}
+.errbox[hidden]{display:none}
+.errbox .x{flex:none;width:22px;height:22px;border-radius:50%;background:var(--bad);color:#fff;display:grid;place-items:center;font-weight:700;font-size:13px}
+.errbox b{color:var(--err-strong)}
+.errbox code{direction:ltr;unicode-bidi:isolate;background:var(--code-bg);color:var(--text);border-radius:4px;padding:1px 6px}
+
+.controls{display:flex;gap:8px;flex-wrap:wrap}
+.btn{height:40px;padding:0 14px;border-radius:9px;border:1px solid var(--line);background:var(--surface);font-weight:500}
+.btn:hover{border-color:var(--line-strong)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#1a1300;font-weight:700;flex:1;min-width:170px}
+.btn.primary.stop{background:var(--err-bg);border-color:var(--bad);color:var(--err-fg)}
+.btn.ghost{background:transparent}
+.btn:disabled{opacity:.45;cursor:default}
+.debug{border-color:var(--straight);box-shadow:0 0 0 1px var(--straight) inset}
+.dbg-head{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:6px}
+.dbg-head b{color:var(--straight);font-weight:600}
+.dbg-head span{font-size:12.5px;color:var(--muted);font-variant-numeric:tabular-nums}
+.dbg-msg{margin:0 0 8px;line-height:1.55;color:var(--text-soft);font-size:14px}
+.dbg-msg code{direction:ltr;unicode-bidi:isolate;background:var(--code-bg);border-radius:4px;padding:1px 5px}
+.dbg-vars{width:100%;border-collapse:collapse;font-size:13.5px;margin-bottom:10px}
+.dbg-vars th{text-align:start;font-weight:500;font-size:12px;color:var(--muted);padding:3px 8px;border-bottom:1px solid var(--line)}
+.dbg-vars td{padding:4px 8px;border-bottom:1px solid var(--line);font-family:var(--mono);direction:ltr;text-align:right}
+.dbg-vars td:first-child{color:var(--syn-v)}
+.dbg-vars tr.chg td{background:color-mix(in srgb,var(--accent) 18%,transparent)}
+.dbg-vars tr.chg td:last-child::after{content:" ← השתנה";font-family:var(--body);font-size:11.5px;color:var(--accent-ink)}
+.dbg-ctrl{display:flex;gap:6px;flex-wrap:wrap}
+.dbg-ctrl .btn{height:36px;font-size:14px}
+.dbg-ctrl .btn.primary{flex:1;min-width:130px}
+
+.log{display:flex;flex-direction:column;min-height:180px}
+.log-head{display:flex;justify-content:space-between;align-items:center;gap:6px 10px;flex-wrap:wrap;margin-bottom:8px}
+.log-filter{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;margin-inline-end:auto}
+.log-filter button{height:28px;padding:0 10px;border:0;background:none;font-size:12.5px;color:var(--muted);font-variant-numeric:tabular-nums}
+.log-filter button+button{border-inline-start:1px solid var(--line)}
+.log-filter button:hover{color:var(--text)}
+.log-filter button.on{background:var(--sunken);color:var(--text);font-weight:600}
+.log-filter button[data-f="bad"].on{background:var(--bad-bg);color:var(--bad-fg)}
+.log-body.only-bad .entry.ok{display:none}
+.log-head h3{margin:0;font-size:15px;font-weight:500}
+.score{font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
+.score b.ok{color:var(--good)} .score b.bad{color:var(--bad)}
+.log-body{display:flex;flex-direction:column;gap:8px;max-height:360px;overflow-y:auto;padding-inline-end:4px;overscroll-behavior:contain}
+.empty{color:var(--muted);margin:0;line-height:1.55;font-size:14px}
+.entry{border:1px solid var(--line);border-radius:9px;padding:8px 10px;background:var(--sunken)}
+.entry.cur{border-color:var(--hint-line)}
+.entry.ok{border-inline-start:4px solid var(--good)} .entry.bad{border-inline-start:4px solid var(--bad)}
+.e-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.e-title{font-weight:500}
+.e-vals{font-size:12px;color:var(--muted)}
+.e-steps{display:grid;gap:4px;margin-top:6px}
+.step{display:flex;align-items:center;gap:7px;flex-wrap:wrap;font-size:13.5px}
+.s-ln{font-size:11px;color:var(--muted);min-width:42px;font-variant-numeric:tabular-nums}
+.step code{background:var(--code-bg);border-radius:4px;padding:1px 6px}
+.pill{font-family:var(--mono);font-size:11.5px;font-weight:600;padding:1px 7px;border-radius:10px}
+.pill.t{background:var(--ok-bg);color:var(--ok-fg)} .pill.f{background:var(--bad-bg);color:var(--bad-fg)}
+.pill.a-left{background:color-mix(in srgb,var(--left) 18%,transparent);color:var(--left)}
+.pill.a-right{background:color-mix(in srgb,var(--right) 18%,transparent);color:var(--right)}
+.pill.a-straight{background:color-mix(in srgb,var(--straight) 20%,transparent);color:var(--straight)}
+.muted{color:var(--muted);font-size:12.5px}
+.out{font-family:var(--mono);color:var(--text);background:var(--code-bg);padding:1px 6px;border-radius:4px}
+.tip{flex-basis:100%;font-size:12.5px;color:var(--hint-text);background:var(--hint-bg);border-radius:6px;padding:5px 8px;line-height:1.5}
+.readas{flex-basis:100%;font-size:12.5px;color:var(--text-soft);line-height:1.6}
+.readas code{display:block;margin-top:3px;direction:ltr;text-align:left;white-space:pre-wrap;background:var(--code-bg);border-radius:5px;padding:4px 8px;line-height:1.5}
+.impl{color:var(--bad);background:var(--bad-bg);font-weight:700;border-radius:3px;padding:0 1px}
+.e-verdict .tip{margin-top:6px}
+.errtxt{color:var(--bad-fg);line-height:1.5}
+.e-verdict{margin-top:6px;font-size:13.5px;line-height:1.5}
+.e-verdict.ok{color:var(--good)} .e-verdict.bad{color:var(--bad-fg)}
+.e-verdict code{direction:ltr;unicode-bidi:isolate}
+
+.chip-shape{width:13px;height:13px;background:var(--c);display:inline-block;flex:none}
+.chip-shape.box{border-radius:2px} .chip-shape.ball{border-radius:50%} .chip-shape.cone{clip-path:polygon(50% 0,100% 100%,0 100%)}
+
+.stage{position:relative;min-height:0;overflow:hidden;background:radial-gradient(ellipse at 50% 30%,var(--stage-a),var(--stage-b) 70%)}
+.stage canvas{display:block;width:100%;height:100%;touch-action:none;cursor:grab}
+.stage canvas:active{cursor:grabbing}
+.hud{position:absolute;top:14px;left:14px;min-width:220px;background:var(--glass);border:1px solid var(--glass-line);border-radius:10px;padding:10px 12px;font-family:var(--mono);font-size:13.5px;line-height:1.65;backdrop-filter:blur(4px);direction:ltr;box-shadow:0 8px 30px var(--shadow)}
+.hud-title{font-family:var(--body);font-size:12px;color:var(--accent-ink);letter-spacing:.04em;display:flex;justify-content:space-between;gap:12px;margin-bottom:2px}
+.hud .k{color:var(--syn-v)} .hud .s{color:var(--syn-s)} .hud .n{color:var(--syn-n)} .hud .eq{color:var(--syn-c)}
+.hud-verdict{font-family:var(--body);margin-top:4px;font-size:13px;direction:rtl;text-align:right;min-height:1.4em}
+.hud-verdict.ok{color:var(--good)} .hud-verdict.bad{color:var(--bad-fg)}
+.queue{position:absolute;bottom:14px;left:50%;transform:translateX(-50%);display:flex;gap:6px;padding:7px 9px;background:var(--glass);border:1px solid var(--glass-line);border-radius:12px;max-width:calc(100% - 28px);overflow-x:auto;direction:ltr}
+.q{display:flex;align-items:center;gap:5px;padding:4px 8px;border-radius:8px;border:1px solid var(--line);font-size:12.5px;font-variant-numeric:tabular-nums;background:var(--panel);flex:none}
+.q.cur{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+.q.ok{border-color:var(--q-ok-line);background:var(--q-ok-bg)} .q.bad{border-color:var(--q-bad-line);background:var(--q-bad-bg)}
+.q .mark{font-weight:700} .q.ok .mark{color:var(--good)} .q.bad .mark{color:var(--bad)}
+.cam-hint{position:absolute;top:14px;right:14px;font-size:12px;color:var(--muted);background:var(--glass);padding:4px 8px;border-radius:6px}
+.legend{position:absolute;top:44px;right:14px;display:grid;gap:4px;font-size:12.5px;background:var(--glass);border:1px solid var(--glass-line);padding:7px 10px;border-radius:8px}
+.legend div{display:flex;align-items:center;gap:7px}
+.legend i{width:10px;height:10px;border-radius:3px;display:inline-block}
+.legend code{direction:ltr}
+.modal{position:absolute;inset:0;display:grid;place-items:center;background:var(--backdrop);backdrop-filter:blur(2px)}
+.modal[hidden]{display:none}
+.modal-card{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:22px 24px;max-width:380px;width:calc(100% - 40px);text-align:center;box-shadow:0 20px 60px var(--shadow)}
+.modal-card h3{font-family:var(--display);font-weight:400;font-size:26px;margin:0 0 6px}
+.modal-card p{color:var(--text-soft);line-height:1.55;margin:0 0 16px}
+.modal-actions{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+.btn.danger{background:var(--bad);border-color:var(--bad);color:#fff;font-weight:700}
+.btn.danger:hover{filter:brightness(1.08)}
+.no3d{position:absolute;inset:0;display:grid;place-items:center;color:var(--muted);padding:20px;text-align:center}
+
+/* guided tour */
+.tour-block{position:fixed;inset:0;z-index:50}
+.tour-block.pass{pointer-events:none}
+.tour-spot{position:fixed;z-index:51;border-radius:12px;pointer-events:none;box-shadow:0 0 0 9999px var(--tour-dim);outline:2px solid var(--accent);outline-offset:2px;transition:left .28s ease,top .28s ease,width .28s ease,height .28s ease}
+.tour-spot.none{outline:none}
+.tour-spot.pulse{animation:tourPulse 1.4s ease-in-out infinite}
+@keyframes tourPulse{50%{outline-offset:7px;outline-color:rgba(255,176,32,.45)}}
+.tour-bub{position:fixed;z-index:52;font-size:calc(15px*var(--ui-zoom));width:min(calc(350px*var(--ui-zoom)),calc(100vw - 24px));background:var(--surface);color:var(--text);border:1px solid var(--line);border-radius:14px;padding:14px 16px 12px;box-shadow:0 18px 50px var(--shadow)}
+.tour-bub.wide{width:min(calc(430px*var(--ui-zoom)),calc(100vw - 24px))}
+.tour-bub h4{font-family:var(--display);font-weight:400;font-size:1.27em;margin:0 0 6px;text-wrap:balance}
+.tour-bub p{margin:0;line-height:1.6;color:var(--text-soft)}
+.tour-bub p+p{margin-top:6px}
+.tour-bub code{background:var(--code-bg);color:var(--text);padding:1px 5px;border-radius:4px;direction:ltr;unicode-bidi:isolate}
+.tour-bub .dirs{display:grid;gap:3px;margin-top:6px}
+.tour-foot{display:flex;align-items:center;gap:6px;margin-top:12px}
+.tour-count{margin-inline-end:auto;font-size:.85em;color:var(--muted);font-variant-numeric:tabular-nums}
+.tour-foot .btn{height:2.3em;padding:0 .8em;font-size:.93em}
+.tour-foot .btn.primary{flex:none;min-width:0}
+
+@media (max-width:900px){
+  body{overflow:auto;display:block}
+  .app{grid-template-columns:1fr}
+  .splitter{display:none}
+  .stage{height:58vh;order:-1}
+  .panel{border:0;overflow:visible}
+  .legend{display:none}
+}
+@media (prefers-reduced-motion:reduce){ .hl .ln{transition:none} .tour-spot{transition:none} .tour-spot.pulse{animation:none} }
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="brand">
+    <div class="logo" aria-hidden="true">if</div>
+    <div>
+      <h1>מפעל המיון</h1>
+      <p>ביצוע מותנה בפייתון · כל פריט שעובר בסורק מריץ את הקוד שלכם</p>
+    </div>
+  </div>
+  <nav class="levels" id="levels" aria-label="שלבים"></nav>
+  <div class="top-actions">
+    <div class="fontgrp" role="group" aria-label="גודל הכתב">
+      <button type="button" id="fontDown" class="small" dir="ltr" aria-label="הקטנת הכתב" title="הקטנת הכתב">A−</button>
+      <button type="button" id="fontUp" class="big" dir="ltr" aria-label="הגדלת הכתב" title="הגדלת הכתב">A+</button>
+    </div>
+    <button type="button" class="iconbtn" id="progressBtn"><span aria-hidden="true">💾</span> שמירה וטעינה</button>
+    <button type="button" class="iconbtn" id="themeBtn"></button>
+    <button type="button" class="iconbtn round" id="helpBtn" aria-label="סיור באפליקציה" title="סיור באפליקציה">?</button>
+  </div>
+</header>
+
+<input type="file" id="loadInput" accept=".txt,text/plain" hidden>
+<main class="app">
+  <section class="panel">
+    <div class="card mission">
+      <div class="mission-head"><span class="lvl-num" id="lvlNum">שלב 1</span><h2 id="lvlName"></h2></div>
+      <p id="lvlIntro"></p>
+      <ul class="goal" id="lvlGoal"></ul>
+      <div class="hint" id="hintBox" hidden></div>
+    </div>
+
+    <div class="palette" id="palette" aria-label="לחיצה מוסיפה לקוד"></div>
+
+    <div class="editor-wrap">
+      <div class="editor-bar"><span class="file">sorter.py</span><span class="bar-actions"><button class="fmtbtn" id="formatBtn" type="button" title="מסדר רווחים והזחות (Shift+Alt+F)">✨ סידור הקוד</button><button class="fmtbtn" id="restoreBtn" type="button" title="מחזיר את הקוד שהשלב התחיל איתו">↺ קוד התחלתי</button></span></div>
+      <div class="errbox" id="errBox" role="alert" hidden></div>
+      <div class="editor" id="editor">
+        <div class="gutter-wrap"><div class="gutter" id="gutter"></div></div>
+        <div class="fmt-note" id="fmtNote" role="status" aria-live="polite"></div>
+        <ul class="ac" id="ac" role="listbox" aria-label="השלמה אוטומטית" hidden></ul>
+        <div class="code-area">
+          <div class="hl" id="hl" aria-hidden="true"></div>
+          <textarea id="code" spellcheck="false" autocomplete="off" autocapitalize="off" autocorrect="off" wrap="off" aria-label="קוד פייתון שרץ על כל פריט"></textarea>
+        </div>
+      </div>
+    </div>
+
+    <div class="card debug" id="debugPanel" hidden>
+      <div class="dbg-head"><b>🐞 מצב דיבאג</b><span id="dbgInfo"></span></div>
+      <p class="dbg-msg" id="dbgMsg"></p>
+      <table class="dbg-vars"><thead><tr><th>משתנה</th><th>ערך</th></tr></thead><tbody id="dbgVars"></tbody></table>
+      <div class="dbg-ctrl">
+        <button class="btn primary" id="dbgNext" type="button" title="F10">צעד הבא ⟵</button>
+        <button class="btn" id="dbgItem" type="button" title="מריץ את שאר הפריט בלי לעצור, ועוצר שוב בפריט הבא">סיום הפריט</button>
+        <button class="btn" id="dbgAll" type="button" title="ממשיך את כל הריצה בלי לעצור">המשך בלי עצירה</button>
+        <button class="btn ghost" id="dbgStop" type="button">עצירה</button>
+      </div>
+    </div>
+
+    <div class="controls">
+      <button class="btn primary" id="runBtn" type="button" title="Ctrl+Enter">▶ הפעילו את המסוע</button>
+      <button class="btn" id="debugBtn" type="button" title="מריץ את הקוד שורה אחרי שורה">🐞 דיבאג</button>
+      <button class="btn" id="resetBtn" type="button">↺ איפוס</button>
+      <button class="btn" id="speedBtn" type="button">מהירות ×1</button>
+      <button class="btn ghost" id="hintBtn" type="button">רמז</button>
+    </div>
+
+    <div class="card log">
+      <div class="log-head"><h3>יומן ריצה</h3><div class="log-filter" id="logFilter" role="group" aria-label="סינון היומן"><button type="button" data-f="all" class="on" aria-pressed="true">הכל</button><button type="button" data-f="bad" aria-pressed="false">רק נכשלו · <span id="badCount">0</span></button></div><span class="score" id="score"></span></div>
+      <div class="log-body" id="log"></div>
+    </div>
+  </section>
+
+  <div class="splitter" id="splitter" role="separator" aria-orientation="vertical" tabindex="0" aria-label="גבול בין הקוד למפעל" title="גררו כדי לשנות גודל · לחיצה כפולה לאיפוס"><span></span></div>
+
+  <section class="stage" id="stage">
+    <div class="hud" id="hud">
+      <div class="hud-title"><span>SCANNER</span><span id="hudCount">ממתין</span></div>
+      <div id="hudVals"><span class="k">color</span> <span class="eq">=</span> <span class="s">?</span><br><span class="k">shape</span> <span class="eq">=</span> <span class="s">?</span><br><span class="k">weight</span> <span class="eq">=</span> <span class="n">?</span></div>
+      <div class="hud-verdict" id="hudVerdict"></div>
+    </div>
+    <div class="cam-hint">גררו לסיבוב · גלגלת לזום · לחיצה כפולה לאיפוס</div>
+    <div class="legend">
+      <div><i style="background:var(--left)"></i><code>left()</code> שמאלה</div>
+      <div><i style="background:var(--right)"></i><code>right()</code> ימינה</div>
+      <div><i style="background:var(--straight)"></i><code>straight()</code> ישר</div>
+      <div><i style="background:var(--bad)"></i>תקלה: אף פקודה / שתי פקודות / שגיאה</div>
+    </div>
+    <div class="queue" id="queue" aria-label="תור הפריטים"></div>
+    <div class="modal" id="modal" hidden>
+      <div class="modal-card">
+        <h3 id="mTitle"></h3>
+        <p id="mText"></p>
+        <div class="modal-actions" id="mActions"></div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+
+<!-- ===== Mini Python interpreter: if / elif / else, and / or / not, comparisons, arithmetic ===== -->
+<script id="py">
+(function(){
+const ACTIONS=['left','right','straight'];
+const ITEM_VARS=['color','shape','weight'];
+const KNOWN_VALUES=['red','blue','green','yellow','box','ball','cone'];
+const FUNCS=[...ACTIONS,'print','int','str','abs','len'];
+
+function err(line,msg){const e=new Error(msg);e.pyLine=line;return e;}
+function pyRepr(v){
+  if(v===true) return 'True'; if(v===false) return 'False';
+  if(v===null||v===undefined) return 'None';
+  if(typeof v==='string') return "'"+v+"'";
+  return Number.isInteger(v)?String(v):String(+v.toFixed(4));
+}
+function truthy(v){return !(v===false||v===0||v===''||v===null||v===undefined);}
+function typeName(v){
+  if(typeof v==='string') return 'טקסט'; if(typeof v==='boolean') return 'True/False';
+  if(v===null||v===undefined) return 'None'; return 'מספר';
+}
+function isNum(v){return typeof v==='number'||typeof v==='boolean';}
+
+function stripComment(s){
+  let q=null;
+  for(let i=0;i<s.length;i++){
+    const c=s[i];
+    if(q){ if(c==='\\'){i++;continue;} if(c===q) q=null; }
+    else if(c==='"'||c==="'") q=c;
+    else if(c==='#') return s.slice(0,i);
+  }
+  return s;
+}
+
+function tokenize(src,line){
+  const toks=[]; let i=0;
+  while(i<src.length){
+    const c=src[i];
+    if(c===' '||c==='\t'){i++;continue;}
+    if(/[0-9]/.test(c)){const m=/^\d+(\.\d+)?/.exec(src.slice(i)); toks.push({t:'num',v:parseFloat(m[0]),s:m[0]}); i+=m[0].length; continue;}
+    if(c==='"'||c==="'"){
+      let j=i+1,out='';
+      while(j<src.length&&src[j]!==c){ if(src[j]==='\\'&&j+1<src.length){out+=src[j+1];j+=2;continue;} out+=src[j]; j++; }
+      if(j>=src.length) throw err(line,'הטקסט לא נסגר: חסר '+c+' בסוף.');
+      toks.push({t:'str',v:out,s:src.slice(i,j+1)}); i=j+1; continue;
+    }
+    if('“”„״'.includes(c)) throw err(line,'יש כאן מרכאות מעוצבות או עבריות ('+c+'). בפייתון משתמשים במרכאות רגילות מהמקלדת באנגלית: "');
+    if(/[A-Za-z_]/.test(c)){const m=/^[A-Za-z_]\w*/.exec(src.slice(i)); toks.push({t:'name',v:m[0],s:m[0]}); i+=m[0].length; continue;}
+    if(/[֐-׿]/.test(c)) throw err(line,'יש אותיות עבריות בתוך הקוד. עברית מותרת רק בתוך מרכאות או אחרי # (הערה).');
+    if(src.substr(i,3)==='//='){toks.push({t:'op',v:'//=',s:'//='}); i+=3; continue;}
+    const two=src.substr(i,2);
+    if(['==','!=','<=','>=','//','+=','-=','*=','/=','%='].includes(two)){toks.push({t:'op',v:two,s:two}); i+=2; continue;}
+    if('<>+-*/%(),=:'.includes(c)){toks.push({t:'op',v:c,s:c}); i++; continue;}
+    throw err(line,'התו "'+c+'" לא מתאים כאן.');
+  }
+  return toks;
+}
+
+const CMP=['==','!=','<','>','<=','>='];
+const AUG=['+=','-=','*=','/=','//=','%='];
+function parseExpr(toks,line){
+  let p=0;
+  const isOp=v=>toks[p]&&toks[p].t==='op'&&toks[p].v===v;
+  const isKw=v=>toks[p]&&toks[p].t==='name'&&toks[p].v===v;
+  const eqErr=()=>err(line,'כדי להשוות כותבים == (שני סימני שוויון). סימן = אחד שומר ערך במשתנה.');
+  function orE(){let a=andE(); while(isKw('or')){p++; a={t:'or',a,b:andE()};} return a;}
+  function andE(){let a=notE(); while(isKw('and')){p++; a={t:'and',a,b:notE()};} return a;}
+  function notE(){ if(isKw('not')){p++; return {t:'not',a:notE()};} return cmpE(); }
+  function cmpE(){
+    const items=[sumE()], ops=[];
+    while(toks[p]&&toks[p].t==='op'&&CMP.includes(toks[p].v)){ ops.push(toks[p++].v); items.push(sumE()); }
+    if(isOp('=')) throw eqErr();
+    return ops.length?{t:'cmp',ops,items}:items[0];
+  }
+  function sumE(){let a=termE(); while(isOp('+')||isOp('-')){const op=toks[p++].v; a={t:'bin',op,a,b:termE()};} return a;}
+  function termE(){let a=unE(); while(isOp('*')||isOp('/')||isOp('//')||isOp('%')){const op=toks[p++].v; a={t:'bin',op,a,b:unE()};} return a;}
+  function unE(){ if(isOp('-')){p++; return {t:'neg',a:unE()};} if(isOp('+')){p++; return unE();} return prim(); }
+  function prim(){
+    const tk=toks[p++];
+    if(!tk) throw err(line,'השורה נגמרה באמצע ביטוי. חסר משהו בסוף?');
+    if(tk.t==='num'||tk.t==='str') return {t:'lit',v:tk.v};
+    if(tk.t==='name'){
+      if(tk.v==='True') return {t:'lit',v:true};
+      if(tk.v==='False') return {t:'lit',v:false};
+      if(tk.v==='None') return {t:'lit',v:null};
+      if(['and','or','not','if','elif','else','pass'].includes(tk.v)) throw err(line,'המילה '+tk.v+' לא במקום. אולי חסר משהו לפניה?');
+      if(isOp('(')){
+        p++;
+        if(!FUNCS.includes(tk.v)){
+          const low=tk.v.toLowerCase();
+          if(FUNCS.includes(low)) throw err(line,'בפייתון יש הבדל בין אותיות גדולות לקטנות: כותבים '+low+'() ולא '+tk.v+'().');
+          throw err(line,'הפקודה '+tk.v+'() לא קיימת במפעל. הפקודות: left(), right(), straight(), print().');
+        }
+        const args=[];
+        if(!isOp(')')){ args.push(orE()); while(isOp(',')){p++; args.push(orE());} }
+        if(!isOp(')')) throw err(line,'חסר סוגר ) בקריאה ל-'+tk.v+'().');
+        p++;
+        return {t:'call',n:tk.v,args};
+      }
+      return {t:'name',n:tk.v};
+    }
+    if(tk.t==='op'&&tk.v==='('){ const e=orE(); if(!isOp(')')) throw err(line,'חסר סוגר ).'); p++; e.paren=true; return e; }
+    if(tk.t==='op'&&tk.v==='=') throw eqErr();
+    if(tk.t==='op'&&tk.v===':') throw err(line,'הנקודתיים : באות רק בסוף שורת if / elif / else.');
+    throw err(line,'"'+tk.s+'" לא במקום.');
+  }
+  if(!toks.length) throw err(line,'חסר כאן ביטוי.');
+  const e=orE();
+  if(p<toks.length){
+    const tk=toks[p];
+    if(tk.t==='op'&&tk.v==='=') throw eqErr();
+    if(tk.t==='op'&&tk.v===':') throw err(line,'הנקודתיים : באות רק בסוף שורת if / elif / else.');
+    if(tk.t==='op'&&tk.v===')') throw err(line,'יש סוגר ) מיותר.');
+    if(tk.t==='op'&&AUG.includes(tk.v)) throw err(line,'את '+tk.v+' כותבים רק בתחילת שורה שמשנה משתנה, למשל price += 10.');
+    throw err(line,'משהו לא מסתדר ליד "'+tk.s+'". אולי חסר אופרטור כמו == או and?');
+  }
+  return e;
+}
+
+/* and binds tighter than or. When a condition mixes them without parentheses we rebuild it
+   the way Python groups it; \u0001 and \u0002 mark the parentheses Python adds on its own. */
+function hasImplicitAndOr(e){
+  if(!e||typeof e!=='object') return false;
+  if(e.t==='or'&&[e.a,e.b].some(x=>x.t==='and'&&!x.paren)) return true;
+  return [e.a,e.b,...(e.items||[]),...(e.args||[])].some(hasImplicitAndOr);
+}
+function exprStr(e){
+  let s;
+  switch(e.t){
+    case 'lit': s=typeof e.v==='string'?'"'+e.v+'"':pyRepr(e.v); break;
+    case 'name': s=e.n; break;
+    case 'call': s=e.n+'('+e.args.map(exprStr).join(', ')+')'; break;
+    case 'neg': s='-'+exprStr(e.a); break;
+    case 'not': s='not '+exprStr(e.a); break;
+    case 'bin': s=exprStr(e.a)+' '+e.op+' '+exprStr(e.b); break;
+    case 'cmp': s=exprStr(e.items[0]); e.ops.forEach((op,k)=>{ s+=' '+op+' '+exprStr(e.items[k+1]); }); break;
+    case 'and': s=exprStr(e.a)+' and '+exprStr(e.b); break;
+    case 'or': { const side=x=>(x.t==='and'&&!x.paren)?'\u0001'+exprStr(x)+'\u0002':exprStr(x); s=side(e.a)+' or '+side(e.b); break; }
+    default: s='?';
+  }
+  return e.paren?'('+s+')':s;
+}
+function parseProgram(code){
+  const raw=code.replace(/\t/g,'    ').split('\n');
+  const L=[];
+  raw.forEach((r,idx)=>{ const s=stripComment(r); if(!s.trim()) return; L.push({no:idx+1,indent:s.match(/^ */)[0].length,text:s.trim()}); });
+  let i=0;
+  if(L.length&&L[0].indent>0) throw err(L[0].no,'השורה הראשונה לא צריכה להיות מוזחת. מחקו את הרווחים שבתחילתה.');
+  const firstWord=t=>(t.match(/^[A-Za-z_]+/)||[''])[0];
+
+  function block(indent){
+    const out=[];
+    while(i<L.length){
+      const ln=L[i];
+      if(ln.indent<indent) break;
+      if(ln.indent>indent) throw err(ln.no,'הזחה לא צפויה: השורה מוזחת יותר מדי, או שחסרות נקודתיים : בשורה שמעליה.');
+      out.push(stmt());
+    }
+    return out;
+  }
+  function body(ln,kw){
+    const nxt=L[i];
+    if(!nxt||nxt.indent<=ln.indent) throw err(ln.no,'אחרי '+kw+' צריכה לבוא לפחות שורה אחת מוזחת (4 רווחים פנימה). אם עוד אין מה לכתוב, שימו שם pass.');
+    return block(nxt.indent);
+  }
+  function header(ln,kw){
+    const rest=ln.text.slice(kw.length).trim();
+    if(!rest.endsWith(':')) throw err(ln.no,'חסרות נקודתיים (:) בסוף שורת ה-'+kw+'.');
+    const cond=rest.slice(0,-1).trim();
+    if(!cond) throw err(ln.no,'חסר תנאי אחרי '+kw+'.');
+    return cond;
+  }
+  function stmt(){
+    const ln=L[i], t=ln.text, fw=firstWord(t);
+    if(['If','IF','Elif','ELIF','Else','ELSE','ElIf'].includes(fw)) throw err(ln.no,'בפייתון כותבים '+fw.toLowerCase()+' באותיות קטנות.');
+    if(/^else\s+if\b/.test(t)) throw err(ln.no,'בפייתון לא כותבים else if, אלא elif.');
+    if(fw==='if'){
+      const branches=[];
+      const cs=header(ln,'if');
+      branches.push({line:ln.no,src:cs,cond:parseExpr(tokenize(cs,ln.no),ln.no)}); i++;
+      branches[0].body=body(ln,'if');
+      let elseB=null, elseLine=null;
+      while(i<L.length&&L[i].indent===ln.indent){
+        const l2=L[i], f2=firstWord(l2.text);
+        if(f2==='elif'){
+          const c2=header(l2,'elif');
+          const br={line:l2.no,src:c2,cond:parseExpr(tokenize(c2,l2.no),l2.no)}; i++;
+          br.body=body(l2,'elif'); branches.push(br);
+        } else if(f2==='else'){
+          const rest=l2.text.slice(4).trim();
+          if(rest==='') throw err(l2.no,'חסרות נקודתיים (:) אחרי else.');
+          if(rest!==':') throw err(l2.no,'ל-else אין תנאי: כותבים רק else: . אם צריך תנאי, השתמשו ב-elif.');
+          elseLine=l2.no; i++; elseB=body(l2,'else'); break;
+        } else break;
+      }
+      if(elseB&&i<L.length&&L[i].indent===ln.indent){
+        const f3=firstWord(L[i].text);
+        if(f3==='elif') throw err(L[i].no,'elif לא יכול לבוא אחרי else. ה-else תמיד אחרון: העבירו את ה-elif אל לפני ה-else.');
+        if(f3==='else') throw err(L[i].no,'יש כאן else שני. לכל if יכול להיות רק else אחד, והוא תמיד אחרון.');
+      }
+      branches.forEach(b=>{ b.readAs=hasImplicitAndOr(b.cond)?exprStr(b.cond):null; });
+      return {t:'if',branches,elseB,elseLine};
+    }
+    if(fw==='elif'||fw==='else') throw err(ln.no,fw+' חייב לבוא מיד אחרי בלוק של if, ובדיוק באותה הזחה כמו ה-if.');
+    if(['while','for','def','return'].includes(fw)) throw err(ln.no,fw+' לא נתמך במפעל. כאן מתרגלים רק if.');
+    i++;
+    if(t==='pass') return {t:'pass',line:ln.no};
+    const toks=tokenize(t,ln.no);
+    if(toks.length>=2&&toks[0].t==='name'&&toks[1].t==='op'&&(toks[1].v==='='||AUG.includes(toks[1].v))){
+      const name=toks[0].v, op=toks[1].v;
+      if(FUNCS.includes(name)) throw err(ln.no,'אי אפשר לשמור ערך בשם '+name+', זה שם של פקודה.');
+      if(['True','False','None','and','or','not'].includes(name)) throw err(ln.no,name+' היא מילה שמורה.');
+      if(toks.length===2) throw err(ln.no,'חסר ערך אחרי '+op+'.');
+      let expr=parseExpr(toks.slice(2),ln.no);
+      if(op!=='=') expr={t:'bin',op:op.slice(0,-1),a:{t:'name',n:name,aug:op},b:expr};
+      return {t:'assign',line:ln.no,name,expr};
+    }
+    const e=parseExpr(toks,ln.no);
+    if(e.t==='name'&&(ACTIONS.includes(e.n)||e.n==='print')) throw err(ln.no,'שכחתם סוגריים: כותבים '+e.n+'() ולא רק '+e.n+'.');
+    if(e.t==='call') return {t:'expr',line:ln.no,e};
+    if(e.t==='cmp') throw err(ln.no,'יש כאן השוואה שעומדת לבד. התכוונתם לכתוב if לפניה ו-: בסוף?');
+    throw err(ln.no,'השורה הזאת לא עושה כלום. אולי חסר if, או קריאה לפקודה כמו right()?');
+  }
+  return block(0);
+}
+
+function cmpOp(op,a,b,line,ctx){
+  if(op==='=='||op==='!='){
+    if((typeof a==='string'&&typeof b==='number')||(typeof b==='string'&&typeof a==='number'))
+      ctx.push({kind:'warn',line,msg:'משווים מספר לטקסט, ולכן התוצאה תמיד False. weight הוא מספר: כתבו אותו בלי מרכאות.'});
+    const eq=(isNum(a)&&isNum(b))?(+a===+b):(a===b);
+    return op==='=='?eq:!eq;
+  }
+  const bothNum=isNum(a)&&isNum(b), bothStr=typeof a==='string'&&typeof b==='string';
+  if(!bothNum&&!bothStr) throw err(line,'אי אפשר להשוות '+typeName(a)+' ל'+typeName(b)+' עם '+op+'. weight הוא מספר; color ו-shape הם טקסט.');
+  if(bothNum){a=+a;b=+b;}
+  switch(op){case '<':return a<b; case '>':return a>b; case '<=':return a<=b; case '>=':return a>=b;}
+}
+function binOp(op,a,b,line){
+  if(op==='+'){
+    if(isNum(a)&&isNum(b)) return +a + +b;
+    if(typeof a==='string'&&typeof b==='string') return a+b;
+    throw err(line,'אי אפשר לחבר '+typeName(a)+' עם '+typeName(b)+'.');
+  }
+  if(op==='*'&&typeof a==='string'&&Number.isInteger(b)) return a.repeat(Math.max(0,b));
+  if(!(isNum(a)&&isNum(b))) throw err(line,'הפעולה '+op+' עובדת רק על מספרים (קיבלה '+typeName(a)+' ו'+typeName(b)+').');
+  a=+a; b=+b;
+  if((op==='/'||op==='//'||op==='%')&&b===0) throw err(line,'חילוק באפס! זה אסור גם בפייתון.');
+  switch(op){case '-':return a-b; case '*':return a*b; case '/':return a/b; case '//':return Math.floor(a/b); case '%':return ((a%b)+b)%b;}
+}
+function evalE(e,ctx,line){
+  switch(e.t){
+    case 'lit': return e.v;
+    case 'name':
+      if(Object.prototype.hasOwnProperty.call(ctx.env,e.n)) return ctx.env[e.n];
+      if(e.aug) throw err(line,'אי אפשר לעשות '+e.aug+' למשתנה '+e.n+' לפני שיש לו ערך. קודם כתבו '+e.n+' = ...');
+      if(KNOWN_VALUES.includes(e.n)) throw err(line,'פייתון לא מכיר משתנה בשם '+e.n+'. אם התכוונתם לטקסט, שימו אותו במרכאות: "'+e.n+'"');
+      if(e.n==='true'||e.n==='false') throw err(line,'בפייתון כותבים '+(e.n==='true'?'True':'False')+' עם אות גדולה.');
+      if(ITEM_VARS.includes(e.n.toLowerCase())) throw err(line,'יש הבדל בין אותיות גדולות לקטנות: כותבים '+e.n.toLowerCase()+'.');
+      throw err(line,'המשתנה '+e.n+' לא קיים. המשתנים של הפריט: color, shape, weight.');
+    case 'not': return !truthy(evalE(e.a,ctx,line));
+    case 'and': {const a=evalE(e.a,ctx,line); return truthy(a)?evalE(e.b,ctx,line):a;}
+    case 'or': {const a=evalE(e.a,ctx,line); return truthy(a)?a:evalE(e.b,ctx,line);}
+    case 'neg': {const a=evalE(e.a,ctx,line); if(!isNum(a)) throw err(line,'אי אפשר לשים מינוס לפני '+typeName(a)+'.'); return -a;}
+    case 'bin': return binOp(e.op,evalE(e.a,ctx,line),evalE(e.b,ctx,line),line);
+    case 'cmp': {
+      let left=evalE(e.items[0],ctx,line);
+      for(let k=0;k<e.ops.length;k++){ const right=evalE(e.items[k+1],ctx,line); if(!cmpOp(e.ops[k],left,right,line,ctx)) return false; left=right; }
+      return true;
+    }
+    case 'call': {
+      const args=e.args.map(a=>evalE(a,ctx,line));
+      if(ACTIONS.includes(e.n)){
+        if(args.length) throw err(line,e.n+'() לא מקבלת כלום בתוך הסוגריים.');
+        ctx.actions.push(e.n); ctx.push({kind:'action',line,name:e.n}); return null;
+      }
+      const one=()=>{ if(args.length!==1) throw err(line,e.n+'() מקבלת ערך אחד בדיוק.'); return args[0]; };
+      switch(e.n){
+        case 'print': ctx.push({kind:'print',line,text:args.map(v=>typeof v==='string'?v:pyRepr(v)).join(' ')}); return null;
+        case 'str': {const v=one(); return typeof v==='string'?v:pyRepr(v);}
+        case 'int': {const v=one(); if(isNum(v)) return Math.trunc(+v); if(/^\s*-?\d+\s*$/.test(v)) return parseInt(v,10); throw err(line,'אי אפשר להפוך את '+pyRepr(v)+' למספר שלם.');}
+        case 'abs': {const v=one(); if(!isNum(v)) throw err(line,'abs() עובדת רק על מספרים.'); return Math.abs(+v);}
+        case 'len': {const v=one(); if(typeof v!=='string') throw err(line,'len() עובדת כאן רק על טקסט.'); return v.length;}
+      }
+    }
+  }
+  throw err(line,'משהו השתבש בחישוב.');
+}
+function execBlock(stmts,ctx){ for(const s of stmts) execS(s,ctx); }
+function execS(s,ctx){
+  if(++ctx.steps>400) throw err(s.line||(s.branches&&s.branches[0].line),'יותר מדי צעדים.');
+  switch(s.t){
+    case 'if':
+      for(const b of s.branches){
+        const v=evalE(b.cond,ctx,b.line);
+        ctx.push({kind:'cond',line:b.line,src:b.src,value:v,truth:truthy(v),readAs:b.readAs});
+        if(truthy(v)){ execBlock(b.body,ctx); return; }
+      }
+      if(s.elseB){ ctx.push({kind:'else',line:s.elseLine}); execBlock(s.elseB,ctx); }
+      return;
+    case 'pass': ctx.push({kind:'pass',line:s.line}); return;
+    case 'assign': { const v=evalE(s.expr,ctx,s.line); ctx.env[s.name]=v; ctx.push({kind:'assign',line:s.line,name:s.name,value:v}); return; }
+    case 'expr': evalE(s.e,ctx,s.line); return;
+  }
+}
+function runProgram(prog,item){
+  const ctx={env:{color:item.color,shape:item.shape,weight:item.weight},trace:[],actions:[],steps:0,error:null};
+  ctx.push=ev=>{ ev.vars=Object.assign({},ctx.env); ctx.trace.push(ev); };
+  try{ execBlock(prog,ctx); }
+  catch(e){ ctx.error={msg:e.message,line:e.pyLine}; ctx.push({kind:'error',line:e.pyLine,msg:e.message}); }
+  return ctx;
+}
+/* ----- beautifier: fixes spacing and indentation without changing what the code does ----- */
+const BIN_OPS=new Set(['==','!=','<','>','<=','>=','+','-','*','/','//','%','=','+=','-=','*=','/=','//=','%=']);
+const KW_BEFORE_EXPR=new Set(['if','elif','and','or','not','print']);
+function joinTokens(toks){
+  let out='', prev=null;
+  for(const tk0 of toks){
+    const tk=Object.assign({},tk0), isOp=v=>tk.t==='op'&&tk.v===v, pOp=v=>prev&&prev.t==='op'&&prev.v===v;
+    if(tk.t==='op'&&(tk.v==='-'||tk.v==='+'))
+      tk.unary=!prev||(prev.t==='op'&&prev.v!==')')||(prev.t==='name'&&['if','elif','and','or','not','else'].includes(prev.v));
+    let sep=' ';
+    if(!prev||isOp(',')||isOp(')')||isOp(':')||pOp('(')||prev.unary) sep='';
+    else if(isOp('(')) sep=(prev.t==='name'&&!KW_BEFORE_EXPR.has(prev.v)&&prev.v!=='print')||pOp(')')?'':' ';
+    if(isOp('(')&&prev&&prev.t==='name'&&prev.v==='print') sep='';
+    out+=sep+(tk.s!==undefined?tk.s:tk.v); prev=tk;
+  }
+  return out;
+}
+function stripLines(node){ return JSON.stringify(node,(k,v)=>(k==='line'||k==='elseLine'||k==='src')?undefined:v); }
+function formatCode(code){
+  let ast; try{ ast=parseProgram(code); }catch(e){ return {error:e}; }
+  const raw=code.replace(/\t/g,'    ').split('\n');
+  const rows=raw.map(r=>{
+    if(!r.trim()) return {blank:true};
+    const indent=r.match(/^ */)[0].length, body=r.trim(), codePart=stripComment(body).trimEnd();
+    let comment=body.slice(stripComment(body).length).trim();
+    if(comment&&!/^#( |$)/.test(comment)) comment='# '+comment.slice(1);
+    if(!codePart.trim()) return {comment,indent,onlyComment:true};
+    let text; try{ text=joinTokens(tokenize(codePart.trim(),0)); }catch(e){ text=codePart.trim(); }
+    return {indent,text,comment};
+  });
+  // indentation levels, the way Python reads them (the code parsed, so dedents are consistent)
+  const stack=[0];
+  for(const r of rows){ if(r.blank||r.onlyComment) continue;
+    if(r.indent>stack[stack.length-1]) stack.push(r.indent); else while(r.indent<stack[stack.length-1]) stack.pop();
+    r.level=stack.length-1; }
+  // a comment line takes the level of the code line below it (or above it at the end)
+  let nextLevel=0; for(let i=rows.length-1;i>=0;i--){ const r=rows[i]; if(r.level!==undefined) nextLevel=r.level; else if(r.onlyComment) r.level=nextLevel; }
+  const out=[];
+  for(const r of rows){
+    if(r.blank){ if(out.length&&out[out.length-1]!=='') out.push(''); continue; }
+    const pad='    '.repeat(r.level||0);
+    // no empty line right before elif/else, or right after a line that opens a block
+    if(out.length&&out[out.length-1]===''&&(/^(elif|else)\b/.test(r.text||'')||/:\s*(#.*)?$/.test(out[out.length-2]||''))) out.pop();
+    out.push(r.onlyComment?pad+r.comment:pad+r.text+(r.comment?'  '+r.comment:''));
+  }
+  while(out.length&&out[out.length-1]==='') out.pop();
+  const result=out.join('\n')+(out.length?'\n':'');
+  try{ if(stripLines(parseProgram(result))!==stripLines(ast)) return {error:null,unsafe:true}; }catch(e){ return {error:null,unsafe:true}; }
+  return {code:result};
+}
+(typeof window!=='undefined'?window:globalThis).Py={parseProgram,runProgram,pyRepr,truthy,formatCode,ACTIONS,ITEM_VARS};
+})();
+</script>
+
+<!-- ===== Levels, editor, 3D factory ===== -->
+<script>
+(function(){
+const {parseProgram,runProgram,pyRepr,ACTIONS,ITEM_VARS}=window.Py;
+const HEB={left:'שמאלה',right:'ימינה',straight:'ישר'};
+const COLOR_HEX={red:'#e5484d',blue:'#3b82f6',green:'#2fb36b',yellow:'#f6c41a'};
+const DIR_HEX={left:'#2ec5d3',right:'#ff7a59',straight:'#a78bfa'};
+const I=(color,shape,weight)=>({color,shape,weight});
+const A=n=>`<code class="c-${n}">${n}()</code>`;
+
+const LEVELS=[
+ {id:1,name:'ה-if הראשון',
+  intro:'הקוד רץ מחדש על כל פריט שמגיע לסורק. כרגע יש בו רק if. הריצו וראו מה קורה לפריטים שאינם אדומים.',
+  goal:[`פריט אדום ← ${A('right')}`,`כל השאר ← ${A('straight')}`],
+  hint:'מה קורה עכשיו לפריט שהוא לא אדום? הוא לא נכנס לאף ענף, ולכן אף פקודה לא מופעלת. איזו מילה בפייתון תופסת את &quot;כל השאר&quot;? שימו לב באיזו הזחה היא צריכה להיות, ומה צריך לבוא אחריה.',
+  starter:'# הקוד הזה רץ על כל פריט שמגיע לסורק\nif color == "red":\n    right()\n',
+  expect:it=>it.color==='red'?'right':'straight',
+  items:[I('red','box',6),I('blue','ball',3),I('red','cone',12),I('yellow','box',9),I('green','ball',15),I('red','ball',2),I('blue','cone',7),I('yellow','ball',11)]},
+ {id:2,name:'כבד או קל',
+  intro:'weight הוא מספר, אז משווים אותו בלי מרכאות. שימו לב לפריטים שמשקלם בדיוק 10.',
+  goal:[`משקל גדול מ-10 ← ${A('left')}`,`אחרת ← ${A('right')}`],
+  hint:'weight הוא מספר, ולכן משווים אותו בלי מרכאות. איזה אופרטור בודק &quot;גדול מ&quot;? אחרי הריצה חפשו ביומן את הפריטים שמשקלם בדיוק 10: האם 10 גדול מ-10?',
+  starter:'# משקל גדול מ-10 → left()\n# אחרת → right()\n\n',
+  expect:it=>it.weight>10?'left':'right',
+  items:[I('blue','box',14),I('red','ball',4),I('green','cone',10),I('yellow','box',11),I('blue','ball',1),I('red','cone',20),I('green','box',10),I('yellow','ball',7)]},
+ {id:3,name:'שלושה מסלולים: elif',
+  intro:'שלושה מסלולים = if, elif, else. בכל פריט רץ רק ענף אחד: הראשון שהתנאי שלו True. כרגע יש רק שני מסלולים. איפה צריך להוסיף את ה-elif?',
+  goal:[`אדום ← ${A('left')}`,`כחול ← ${A('right')}`,`כל השאר ← ${A('straight')}`],
+  hint:'צריך ענף שלישי, שנבדק רק אם הפריט לא אדום. איפה הוא צריך לשבת: לפני ה-else או אחריו? חשבו מה היה קורה אילו else היה בא ראשון.',
+  starter:'if color == "red":\n    left()\nelse:\n    straight()\n',
+  expect:it=>it.color==='red'?'left':it.color==='blue'?'right':'straight',
+  items:[I('red','box',5),I('blue','cone',8),I('green','ball',12),I('blue','box',3),I('yellow','cone',16),I('red','ball',9),I('green','box',2),I('blue','ball',19)]},
+ {id:4,name:'שלושה מסלולים לבד',
+  intro:'הפעם אין קוד התחלתי. כתבו בעצמכם מבנה שלם של if, elif ו-else, והפעם לפי הצורה.',
+  goal:[`כדור ← ${A('left')}`,`קונוס ← ${A('right')}`,`כל השאר ← ${A('straight')}`],
+  hint:'המבנה דומה מאוד לשלב הקודם, רק שהפעם בודקים את shape ולא את color. איזה ענף יכול לתפוס את הקופסאות בלי שתצטרכו לכתוב את המילה box בכלל?',
+  starter:'# כדור → left()\n# קונוס → right()\n# כל השאר → straight()\n\n',
+  expect:it=>it.shape==='ball'?'left':it.shape==='cone'?'right':'straight',
+  items:[I('blue','ball',6),I('red','cone',13),I('green','box',4),I('yellow','cone',2),I('red','box',17),I('green','ball',9),I('blue','box',11),I('yellow','ball',15)]},
+ {id:5,name:'המלכודת: if אחרי if',
+  intro:'הקוד נראה הגיוני, אבל חלק מהפריטים מקבלים שתי פקודות ונתקעים. הריצו, מצאו למה, ותקנו.',
+  goal:[`משקל 15 ומעלה ← ${A('left')} (גם אם זה כדור)`,`כדור ← ${A('right')}`,`כל השאר ← ${A('straight')}`],
+  hint:'פתחו ביומן פריט שקיבל ✗: כמה פקודות הוא קיבל? שני if נפרדים נבדקים תמיד שניהם, גם אם הראשון כבר היה True. איך אפשר לחבר את שתי הבדיקות למבנה אחד שבו רץ רק ענף אחד?',
+  starter:'if weight >= 15:\n    left()\nif shape == "ball":\n    right()\nelse:\n    straight()\n',
+  expect:it=>it.weight>=15?'left':it.shape==='ball'?'right':'straight',
+  items:[I('red','ball',5),I('blue','box',16),I('green','ball',18),I('yellow','cone',3),I('red','box',15),I('blue','ball',14),I('green','cone',20),I('yellow','box',8)]},
+ {id:6,name:'שני תנאים: and',
+  intro:'and מחזיר True רק אם שני התנאים True.',
+  goal:[`כדור צהוב ← ${A('right')}`,`כל השאר ← ${A('left')}`],
+  hint:'יש כאן שני תנאים שחייבים להתקיים ביחד: גם הצבע וגם הצורה. איזו מילה בפייתון אומרת &quot;וגם&quot;? ואת כל השאר כבר יודעים לתפוס.',
+  starter:'# כדור צהוב → right()\n# כל השאר → left()\n\n',
+  expect:it=>it.color==='yellow'&&it.shape==='ball'?'right':'left',
+  items:[I('yellow','ball',4),I('yellow','box',4),I('red','ball',9),I('yellow','cone',12),I('green','ball',2),I('yellow','ball',17),I('blue','box',6),I('yellow','ball',10)]},
+ {id:7,name:'צייד הבאגים: or',
+  intro:'בקוד יש באג קלאסי שכמעט כולם עושים. הריצו, הסתכלו ביומן על הערך שהתנאי הראשון מחזיר, ותקנו.',
+  goal:[`ירוק או כחול ← ${A('left')}`,`אדום ← ${A('right')}`,`צהוב ← ${A('straight')}`],
+  hint:'הריצו בדיבאג ובדקו מה התנאי הראשון מחזיר עבור פריט צהוב. מה פייתון חושב על טקסט לא ריק שעומד לבד בתוך תנאי? בדקו אם כל צד של ה-or הוא באמת שאלה שלמה.',
+  starter:'if color == "green" or "blue":\n    left()\nelif color == "red":\n    right()\nelse:\n    straight()\n',
+  expect:it=>(it.color==='green'||it.color==='blue')?'left':it.color==='red'?'right':'straight',
+  items:[I('green','box',4),I('red','ball',7),I('yellow','cone',13),I('blue','ball',5),I('red','box',16),I('yellow','box',2),I('green','cone',9),I('blue','cone',11)]},
+ {id:8,name:'זוגי או אי-זוגי',
+  intro:'האופרטור % מחזיר שארית של חילוק. אם weight % 2 == 0, המשקל זוגי.',
+  goal:[`משקל זוגי ← ${A('right')}`,`משקל אי-זוגי ← ${A('left')}`],
+  hint:'מספר זוגי מתחלק ב-2 בלי שארית. איזה אופרטור מחשב את השארית של חילוק? ולאיזה מספר השארית צריכה להיות שווה כשהמספר זוגי?',
+  starter:'# משקל זוגי → right()\n# משקל אי-זוגי → left()\n\n',
+  expect:it=>it.weight%2===0?'right':'left',
+  items:[I('blue','box',4),I('red','ball',7),I('green','cone',10),I('yellow','box',13),I('red','cone',2),I('blue','ball',19),I('green','box',8),I('yellow','ball',1)]},
+ {id:9,name:'if בתוך if',
+  intro:'אפשר לשים if בתוך ענף של if אחר. ה-if הפנימי נבדק רק אם החיצוני היה True.',
+  goal:[`קופסה שמשקלה מעל 10 ← ${A('left')}`,`קופסה שמשקלה 10 ומטה ← ${A('straight')}`,`כל מה שאינו קופסה ← ${A('right')}`],
+  hint:'בתוך הענף של הקופסה צריך לשאול שאלה נוספת, על המשקל. מה יבוא במקום ה-pass? זכרו שהשורות שבתוך if פנימי מוזחות רמה נוספת.',
+  starter:'if shape == "box":\n    pass  # החליפו את pass ב-if נוסף לפי המשקל\nelse:\n    right()\n',
+  expect:it=>it.shape==='box'?(it.weight>10?'left':'straight'):'right',
+  items:[I('red','box',14),I('blue','box',6),I('green','ball',12),I('yellow','box',10),I('red','cone',3),I('blue','box',11),I('yellow','ball',18),I('green','box',1)]},
+ {id:10,name:'אתגר הבוס',
+  intro:'הכל ביחד. הסדר של התנאים חשוב: הכלל העליון קודם לכל השאר.',
+  goal:[`משקל מעל 15 ← ${A('left')}`,`אחרת, כדור ← ${A('right')}`,`אחרת, אדום או צהוב ← ${A('straight')}`,`כל השאר ← ${A('left')}`],
+  hint:'עברו על הכללים לפי הסדר שבמשימה. הכלל הראשון גובר על כל השאר, אז באיזה מקום הוא צריך להיבדק? איזה מבנה בודק כמה כללים ומריץ רק אחד מהם? בסוף בדקו את הפריט שמשקלו בדיוק 15.',
+  starter:'# בהצלחה!\n\n',
+  expect:it=>it.weight>15?'left':it.shape==='ball'?'right':(it.color==='red'||it.color==='yellow')?'straight':'left',
+  items:[I('red','ball',18),I('blue','ball',5),I('red','box',7),I('yellow','cone',16),I('green','cone',4),I('yellow','box',12),I('blue','box',15),I('green','ball',16),I('red','ball',15)]},
+ {id:101,num:11,adv:true,name:'סדר התנאים קובע',
+  intro:'בקוד יש ענף שאף פעם לא רץ, ולכן פריטים כבדים מגיעים לפח הלא נכון. מצאו אותו ותקנו, בלי למחוק אף ענף.',
+  goal:[`משקל מעל 12 ← ${A('right')}`,`משקל 6 עד 12 ← ${A('straight')}`,`משקל 5 ומטה ← ${A('left')}`],
+  hint:'חפשו ביומן או בדיבאג את הפריט שמשקלו 20: איזה תנאי תפס אותו? כשתנאי רחב נבדק לפני תנאי צר, הצר אף פעם לא מגיע לתורו. באיזה סדר כדאי לבדוק?',
+  starter:'if weight > 5:\n    straight()\nelif weight > 12:\n    right()\nelse:\n    left()\n',
+  expect:it=>it.weight>12?'right':it.weight>5?'straight':'left',
+  items:[I('blue','box',3),I('red','ball',13),I('green','cone',20),I('yellow','box',6),I('blue','cone',12),I('red','box',5),I('green','ball',17),I('yellow','cone',9)]},
+ {id:102,num:12,adv:true,name:'מי קודם: and או or?',
+  intro:'בפייתון and נבדק לפני or, כמו שכפל מחושב לפני חיבור. בגלל זה הקוד שולח ימינה גם פריטים שלא אמורים להגיע לשם.',
+  goal:[`כדור או קונוס, ששוקל יותר מ-10 ← ${A('right')}`,`כל השאר ← ${A('left')}`],
+  hint:'בדקו פריט שהוא כדור קל: למה הוא נשלח ימינה? פייתון מחבר קודם את ה-and ורק אחר כך את ה-or. איך במתמטיקה מכריחים חלק מהביטוי להתחשב ראשון?',
+  starter:'if shape == "ball" or shape == "cone" and weight > 10:\n    right()\nelse:\n    left()\n',
+  expect:it=>(it.shape==='ball'||it.shape==='cone')&&it.weight>10?'right':'left',
+  items:[I('red','ball',4),I('blue','cone',15),I('green','box',18),I('yellow','ball',12),I('red','cone',6),I('blue','ball',2),I('green','cone',11),I('yellow','box',14)]},
+ {id:103,num:13,adv:true,name:'מחשבון משלוחים',
+  intro:'לפעמים קודם מחשבים ערך עזר, ורק אחר כך מחליטים. כאן מחשבים את מחיר המשלוח ושומרים אותו במשתנה price.',
+  goal:['<code>price = weight * 3</code>','כדור: מוסיפים 10 ל-<code>price</code>',`<code>price</code> מעל 40 ← ${A('left')}`,`<code>price</code> מ-20 עד 40 ← ${A('straight')}`,`<code>price</code> מתחת ל-20 ← ${A('right')}`],
+  hint:'קודם מחשבים, ואחר כך מחליטים. אחרי החישוב שכבר כתוב, הוסיפו בדיקה שמעדכנת את price רק לכדורים (יש אופרטור קצר להוספה למשתנה). רק אחרי ש-price סופי, כתבו מבנה חדש שמחליט לפיו. בדיבאג אפשר לראות את price משתנה.',
+  starter:'price = weight * 3\n# כדור: מוסיפים 10 ל-price\n\n# עכשיו מחליטים לאן לשלוח, לפי price\n\n',
+  expect:it=>{const p=it.weight*3+(it.shape==='ball'?10:0); return p>40?'left':p>=20?'straight':'right';},
+  items:[I('red','ball',10),I('blue','box',14),I('green','ball',11),I('yellow','cone',7),I('red','box',6),I('blue','ball',3),I('green','cone',13),I('yellow','ball',4),I('red','cone',5)]},
+ {id:104,num:14,adv:true,name:'כל צבע והכלל שלו',
+  intro:'לכל צבע יש כלל משלו. בנו if חיצוני לפי הצבע, ובתוך כל ענף שלו if פנימי.',
+  goal:[`אדום: מעל 10 ← ${A('left')}, אחרת ← ${A('right')}`,`כחול: כדור ← ${A('left')}, אחרת ← ${A('straight')}`,`ירוק או צהוב: משקל זוגי ← ${A('straight')}, אחרת ← ${A('right')}`],
+  hint:'התחילו משלד של שלושה ענפים לפי הצבע, עם pass בכל אחד, והריצו כדי לוודא שאין שגיאות. אחר כך החליפו כל pass ב-if קטן משלו. לכלל של המשקל הזוגי, נזכרו מה עשיתם בשלב 8.',
+  starter:'# אדום: מעל 10 → left(), אחרת → right()\n# כחול: כדור → left(), אחרת → straight()\n# ירוק או צהוב: משקל זוגי → straight(), אחרת → right()\n\n',
+  expect:it=>it.color==='red'?(it.weight>10?'left':'right'):it.color==='blue'?(it.shape==='ball'?'left':'straight'):(it.weight%2===0?'straight':'right'),
+  items:[I('red','box',15),I('red','ball',6),I('red','cone',10),I('blue','ball',3),I('blue','box',18),I('blue','cone',9),I('green','box',8),I('green','ball',7),I('yellow','cone',12),I('yellow','box',5)]},
+ {id:105,num:15,adv:true,name:'הבוס הסופי',
+  intro:'חמישה כללים, והסדר שלהם חשוב: כלל חל רק אם אף כלל לפניו לא חל.',
+  goal:[`משקל 20 בדיוק ← ${A('straight')} (גובר על הכול)`,`קונוס צהוב או קונוס אדום ← ${A('left')}`,`משקל 8 עד 14 (כולל) ← ${A('right')}`,`כל מה שאינו ירוק ← ${A('left')}`,`כל השאר ← ${A('straight')}`],
+  hint:'כתבו את חמשת הכללים כמבנה אחד, באותו סדר שבמשימה. בטווח &quot;8 עד 14 כולל&quot;, אילו אופרטורים כוללים גם את הקצה? ול&quot;אינו ירוק&quot; יש אופרטור של &quot;לא שווה&quot;. בדיבאג בדקו במיוחד את הפריטים שמשקלם 20.',
+  starter:'# חמישה כללים, לפי הסדר. בהצלחה!\n\n',
+  expect:it=>it.weight===20?'straight':(it.shape==='cone'&&(it.color==='yellow'||it.color==='red'))?'left':(it.weight>=8&&it.weight<=14)?'right':it.color!=='green'?'left':'straight',
+  items:[I('red','cone',20),I('yellow','cone',5),I('red','cone',9),I('blue','box',8),I('green','ball',14),I('blue','ball',15),I('green','box',3),I('yellow','ball',20),I('green','cone',16),I('red','box',7),I('blue','cone',11)]},
+ {id:11,name:'מצב חופשי',sandbox:true,
+  intro:'אין כלל נכון. המציאו מיון משלכם, או תנו לחבר לנחש מה הכלל שלכם לפי הפחים.',
+  goal:['כל פריט שנשלח לפח כלשהו נחשב הצלחה','<code>print(weight)</code> מדפיס ערכים ביומן'],
+  hint:'נסו ליצור משתנה משלכם שמחזיק את התוצאה של השוואה, ולהשתמש בו בתוך if. אפשר גם להדפיס ערכים עם print ולראות אותם ביומן.',
+  starter:'heavy = weight > 10\nprint("weight is", weight)\n\nif heavy and shape != "ball":\n    left()\nelif color == "blue" or color == "green":\n    right()\nelse:\n    straight()\n',
+  expect:()=>null, items:[]}
+];
+
+/* ---------- state ---------- */
+const store={
+  get(){try{return JSON.parse(localStorage.getItem('sortFactory.v2'))||{done:{},code:{},last:0};}catch(e){return {done:{},code:{},last:0};}},
+  set(s){try{localStorage.setItem('sortFactory.v2',JSON.stringify(s));}catch(e){}}
+};
+const state=store.get(); state.done=state.done||{}; state.code=state.code||{};
+let lvIdx=Math.min(state.last||0,LEVELS.length-1), level=LEVELS[lvIdx], runItems=[];
+let running=false, runToken=0, speedIdx=0; const SPEEDS=[1,2,4];
+let marks={}, runView=false;
+
+const $=id=>document.getElementById(id);
+const codeEl=$('code'), hl=$('hl'), gutter=$('gutter'), errBox=$('errBox'), logEl=$('log');
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+/* ---------- editor ---------- */
+const KW=new Set(['if','elif','else','and','or','not','pass','True','False','None']);
+function userVars(code){
+  const out=new Set(), re=/^[ \t]*([A-Za-z_]\w*)[ \t]*(?:=(?!=)|\+=|-=|\*=|\/\/=|\/=|%=)/gm; let m;
+  while((m=re.exec(code))) if(!KW.has(m[1])&&!ACTIONS.includes(m[1])&&m[1]!=='print') out.add(m[1]);
+  return out;
+}
+function hlLine(s,uv){
+  let out=''; const re=/(#.*$)|("[^"]*"?|'[^']*'?)|(\b\d+(?:\.\d+)?\b)|([A-Za-z_]\w*)|([^#"'A-Za-z_0-9]+)|(.)/g; let m;
+  while((m=re.exec(s))){
+    if(m[0]===''){re.lastIndex++;continue;}
+    if(m[1]) out+=`<span class="c">${esc(m[1])}</span>`;
+    else if(m[2]) out+=`<span class="s">${esc(m[2])}</span>`;
+    else if(m[3]) out+=`<span class="n">${m[3]}</span>`;
+    else if(m[4]){const w=m[4]; const c=KW.has(w)?'k':(ACTIONS.includes(w)||w==='print')?'f':(ITEM_VARS.includes(w)||(uv&&uv.has(w)))?'v':''; out+=c?`<span class="${c}">${w}</span>`:w;}
+    else out+=esc(m[0]);
+  }
+  return out;
+}
+function renderOverlay(){
+  const lines=codeEl.value.split('\n'), uv=userVars(codeEl.value); let html='',gut='';
+  lines.forEach((ln,idx)=>{
+    const no=idx+1, mk=marks[no], t=ln.trim();
+    let cls='ln'; if(mk) cls+=' '+mk.cls; else if(runView&&t&&!t.startsWith('#')) cls+=' skip';
+    html+=`<div class="${cls}">${hlLine(ln,uv)||' '}${mk&&mk.badge?`<span class="badge ${mk.badge.cls}">${esc(mk.badge.text)}</span>`:''}</div>`;
+    gut+=`<div class="g${mk?' '+mk.cls:''}">${no}</div>`;
+  });
+  hl.innerHTML=html; gutter.innerHTML=gut; syncScroll();
+}
+function syncScroll(){ hl.style.transform=`translate(${-codeEl.scrollLeft}px,${-codeEl.scrollTop}px)`; gutter.style.transform=`translateY(${-codeEl.scrollTop}px)`; }
+codeEl.addEventListener('scroll',syncScroll);
+codeEl.addEventListener('input',()=>{ marks={}; runView=false; hideErr(); renderOverlay(); state.code[level.id]=codeEl.value; store.set(state); });
+let acSuppress=false;
+function insertText(t){
+  codeEl.focus(); acSuppress=true;
+  let ok=false; try{ok=document.execCommand('insertText',false,t);}catch(e){}
+  if(!ok){ codeEl.setRangeText(t,codeEl.selectionStart,codeEl.selectionEnd,'end'); codeEl.dispatchEvent(new Event('input')); }
+  acSuppress=false;
+}
+function deleteSel(){ acSuppress=true; let ok=false; try{ok=document.execCommand('delete');}catch(e){} if(!ok){codeEl.setRangeText('',codeEl.selectionStart,codeEl.selectionEnd,'end'); codeEl.dispatchEvent(new Event('input'));} acSuppress=false; }
+/* autocomplete */
+const acEl=$('ac'), editorEl=$('editor');
+const AC_STATIC=[
+  ...ITEM_VARS.map(w=>({word:w,ins:w,kind:'משתנה של הפריט',cls:'v'})),
+  ...ACTIONS.map(w=>({word:w,ins:w+'()',show:w+'()',kind:'פקודה',cls:'f'})),
+  {word:'print',ins:'print()',show:'print()',back:1,kind:'הדפסה',cls:'f'},
+  {word:'if',ins:'if ',kind:'מילה שמורה',cls:'k'},{word:'elif',ins:'elif ',kind:'מילה שמורה',cls:'k'},{word:'else',ins:'else:',show:'else:',kind:'מילה שמורה',cls:'k'},
+  {word:'and',ins:'and ',kind:'מילה שמורה',cls:'k'},{word:'or',ins:'or ',kind:'מילה שמורה',cls:'k'},{word:'not',ins:'not ',kind:'מילה שמורה',cls:'k'},
+  {word:'pass',ins:'pass',kind:'מילה שמורה',cls:'k'},{word:'True',ins:'True',kind:'מילה שמורה',cls:'k'},{word:'False',ins:'False',kind:'מילה שמורה',cls:'k'}
+];
+const AC_VALUES=['red','blue','green','yellow','box','ball','cone'];
+let acList=[], acSel=0, acCtx=null, charW=0;
+function acContext(){
+  const pos=codeEl.selectionStart; if(pos!==codeEl.selectionEnd) return null;
+  const v=codeEl.value, ls=v.lastIndexOf('\n',pos-1)+1, before=v.slice(ls,pos);
+  let q=null; for(const ch of before){ if(q){ if(ch===q) q=null; } else if(ch==='"'||ch==="'") q=ch; else if(ch==='#') return null; }
+  if(q){ const pre=/[A-Za-z]*$/.exec(before)[0]; return {mode:'str',pre,start:pos-pre.length,quote:q,ls}; }
+  const m=/(^|[^\w])([A-Za-z_]\w*)$/.exec(before); if(!m) return null;
+  return {mode:'code',pre:m[2],start:pos-m[2].length,ls};
+}
+function acCandidates(c){
+  if(c.mode==='str') return AC_VALUES.filter(w=>w.startsWith(c.pre)&&w!==c.pre).map(w=>({word:w,ins:w,kind:'ערך',cls:'s'}));
+  const own=[...userVars(codeEl.value)].filter(w=>!ITEM_VARS.includes(w)).map(w=>({word:w,ins:w,kind:'המשתנה שלכם',cls:'v'}));
+  return [...own,...AC_STATIC].filter(it=>it.word.startsWith(c.pre)&&it.ins!==c.pre).slice(0,8);
+}
+function acClose(){ acEl.hidden=true; acList=[]; acCtx=null; }
+function acUpdate(allowOpen){
+  if(codeEl.readOnly||(!allowOpen&&acEl.hidden)) return acClose();
+  const c=acContext(); if(!c) return acClose();
+  const list=acCandidates(c); if(!list.length) return acClose();
+  acCtx=c; acList=list; acSel=0; acRender(); acPlace();
+}
+function acRender(){
+  acEl.innerHTML=acList.map((it,i)=>{ const s=it.show||it.word, n=acCtx.pre.length;
+    return `<li role="option" data-i="${i}"${i===acSel?' class="sel" aria-selected="true"':''}><span class="${it.cls}"><b>${esc(s.slice(0,n))}</b>${esc(s.slice(n))}</span><span class="kind">${it.kind}</span></li>`; }).join('');
+  acEl.hidden=false;
+}
+function acPlace(){
+  if(!charW){ const m=document.createElement('canvas').getContext('2d'); m.font='14px "JetBrains Mono", ui-monospace, Consolas, monospace'; charW=m.measureText('0000000000').width/10; }
+  const v=codeEl.value, row=v.slice(0,acCtx.start).split('\n').length-1, col=acCtx.start-acCtx.ls;
+  const gw=editorEl.querySelector('.gutter-wrap').offsetWidth, H=editorEl.clientHeight, W=editorEl.clientWidth;
+  let x=gw+14+col*charW-codeEl.scrollLeft-8, y=12+(row+1)*22-codeEl.scrollTop+2;
+  const lh=acEl.offsetHeight, lw=acEl.offsetWidth;
+  if(y+lh>H-4) y=12+row*22-codeEl.scrollTop-lh-2;
+  acEl.style.left=Math.max(gw+2,Math.min(x,W-lw-4))+'px'; acEl.style.top=Math.max(2,y)+'px';
+}
+function acMove(d){ acSel=(acSel+d+acList.length)%acList.length; acRender(); const li=acEl.children[acSel]; if(li) li.scrollIntoView({block:'nearest'}); }
+function acAccept(i){
+  const it=acList[i], c=acCtx; if(!it||!c) return;
+  let ins=it.ins;
+  if(c.mode==='str'&&codeEl.value[codeEl.selectionStart]!==c.quote) ins+=c.quote;
+  acClose(); codeEl.setSelectionRange(c.start,codeEl.selectionStart); insertText(ins);
+  if(it.back){ const p=codeEl.selectionStart-it.back; codeEl.setSelectionRange(p,p); }
+}
+acEl.addEventListener('mousedown',e=>{ e.preventDefault(); const li=e.target.closest('li'); if(li) acAccept(+li.dataset.i); });
+codeEl.addEventListener('input',e=>{
+  if(acSuppress) return acClose();
+  const t=e.inputType||'';
+  if(t.startsWith('insert')) acUpdate(true); else if(t.startsWith('delete')) acUpdate(false); else acClose();
+});
+codeEl.addEventListener('blur',acClose);
+codeEl.addEventListener('click',acClose);
+codeEl.addEventListener('scroll',()=>{ if(!acEl.hidden) acPlace(); });
+codeEl.addEventListener('keyup',e=>{ if(['ArrowLeft','ArrowRight','Home','End','PageUp','PageDown'].includes(e.key)) acClose(); });
+
+codeEl.addEventListener('keydown',e=>{
+  if(codeEl.readOnly) return;
+  if(!acEl.hidden){
+    if(e.key==='ArrowDown'){ e.preventDefault(); acMove(1); return; }
+    if(e.key==='ArrowUp'){ e.preventDefault(); acMove(-1); return; }
+    if((e.key==='Enter'||e.key==='Tab')&&!e.ctrlKey&&!e.metaKey&&!e.shiftKey){ e.preventDefault(); acAccept(acSel); return; }
+    if(e.key==='Escape'){ e.preventDefault(); acClose(); return; }
+  }
+  if(e.shiftKey&&e.altKey&&(e.code==='KeyF'||e.key==='F'||e.key==='f')){ e.preventDefault(); acClose(); beautify(); return; }
+  if(e.ctrlKey&&(e.key===' '||e.code==='Space')){ e.preventDefault(); acUpdate(true); return; }
+  if((e.ctrlKey||e.metaKey)&&e.key==='Enter'){e.preventDefault(); run(); return;}
+  const v=codeEl.value, pos=codeEl.selectionStart, ls=v.lastIndexOf('\n',pos-1)+1;
+  if(e.key==='Tab'){
+    e.preventDefault();
+    if(e.shiftKey){ const n=Math.min(4,(v.slice(ls).match(/^ */)[0]).length); if(n){ codeEl.setSelectionRange(ls,ls+n); deleteSel(); } }
+    else insertText('    ');
+  } else if(e.key==='Enter'){
+    e.preventDefault();
+    const cur=v.slice(ls,pos); let ind=cur.match(/^ */)[0];
+    if(cur.replace(/#.*$/,'').trimEnd().endsWith(':')) ind+='    ';
+    insertText('\n'+ind);
+  } else if(e.key==='Backspace'&&pos===codeEl.selectionEnd){
+    const before=v.slice(ls,pos);
+    if(before.length>1&&/^ +$/.test(before)){ e.preventDefault(); const n=((before.length-1)%4)+1; codeEl.setSelectionRange(pos-n,pos); deleteSel(); }
+  }
+});
+
+/* palette */
+const PAL=[
+  ['משתנים',[['color','v'],['shape','v'],['weight','v']]],
+  ['ערכים',[['"red"','s'],['"blue"','s'],['"green"','s'],['"yellow"','s'],['"box"','s'],['"ball"','s'],['"cone"','s']]],
+  ['פקודות',[['left()','f'],['right()','f'],['straight()','f'],['print()','f'],['pass','k']]],
+  ['מילים',[['if','k'],['elif','k'],['else:','k'],['and','k'],['or','k'],['not','k']]],
+  ['אופרטורים',[['==','o'],['!=','o'],['>','o'],['<','o'],['>=','o'],['<=','o'],['+','o'],['-','o'],['*','o'],['%','o'],['=','o'],['+=','o']]]
+];
+const PAL_SPACED=['if','elif','and','or','not','==','!=','>','<','>=','<=','+','-','*','%','=','+='];
+$('palette').innerHTML=PAL.map(([lbl,toks])=>`<div class="pal-row"><span class="lbl">${lbl}</span>${toks.map(([t,c])=>`<button type="button" class="tok ${c}" data-t="${esc(t)}">${esc(t)}</button>`).join('')}</div>`).join('');
+$('palette').addEventListener('click',e=>{
+  const b=e.target.closest('.tok'); if(!b||codeEl.readOnly) return;
+  const t0=b.dataset.t; let t=t0; const v=codeEl.value, pos=codeEl.selectionStart, prev=v[pos-1];
+  if(t0==='('){ if(prev&&/[\w)]/.test(prev)) t=' '+t; }
+  else if(t0!==')'){ if(prev&&!/[\s(]/.test(prev)) t=' '+t; if(PAL_SPACED.includes(t0)) t+=' '; }
+  insertText(t);
+  if(t0==='print()'){ const p=codeEl.selectionStart-1; codeEl.setSelectionRange(p,p); }
+});
+
+function fmtMsg(msg){
+  const re=/"[^"]*"|[A-Za-z_]\w*(?:\(\))?|\(:\)|==|!=|<=|>=|(?<![\w])=(?![=\w])|[:#]/g; let out='',last=0,m;
+  while((m=re.exec(msg))){ out+=esc(msg.slice(last,m.index))+`<code>${esc(m[0])}</code>`; last=re.lastIndex; }
+  return out+esc(msg.slice(last));
+}
+function setErrBox(line,msg,prefix){
+  errBox.hidden=false;
+  requestAnimationFrame(()=>errBox.scrollIntoView({block:'nearest'}));
+  errBox.innerHTML=`<span class="x">!</span><div>${prefix?`<b>${prefix}</b> `:''}${line?`<b>שורה ${line}:</b> `:''}${fmtMsg(msg)}</div>`;
+}
+function showErr(e){
+  setErrBox(e.pyLine,e.message,'שגיאת כתיבה.');
+  marks={}; if(e.pyLine) marks[e.pyLine]={cls:'err',badge:{text:'✗ שגיאה',cls:'f'}}; runView=false; renderOverlay();
+  if(e.pyLine) scrollToLine(e.pyLine);
+}
+function hideErr(){ errBox.hidden=true; }
+function scrollToLine(no){ const top=(no-1)*22; if(top<codeEl.scrollTop||top>codeEl.scrollTop+codeEl.clientHeight-50){ codeEl.scrollTop=Math.max(0,top-80); syncScroll(); } }
+
+/* ---------- UI: levels / mission / queue / log ---------- */
+const CORE=LEVELS.filter(L=>!L.adv&&!L.sandbox);
+const coreDone=()=>CORE.filter(L=>state.done[L.id]).length;
+const allCoreDone=()=>coreDone()===CORE.length;
+const advOpen=()=>!!state.adv&&allCoreDone();
+const isVisible=L=>!L.adv||advOpen();
+function renderNav(){
+  let html=LEVELS.map((L,k)=>isVisible(L)?`<button type="button" class="lv${L.adv?' adv':''}${k===lvIdx?' active':''}${state.done[L.id]?' done':''}" data-k="${k}" title="${esc(L.name)}">${L.sandbox?'חופשי':(L.num||L.id)}</button>`:'').join('');
+  if(!advOpen()) html+=allCoreDone()
+    ?'<button type="button" class="lv unlock" id="unlockBtn" title="סיימתם את כל 10 השלבים">🔓 אתגרי בונוס</button>'
+    :`<button type="button" class="lv unlock" id="unlockBtn" title="נפתחים אחרי שמשלימים את כל 10 השלבים">🔒 אתגרי בונוס · ${coreDone()}/${CORE.length}</button>`;
+  $('levels').innerHTML=html;
+}
+$('levels').addEventListener('click',e=>{const b=e.target.closest('.lv'); if(!b) return; if(b.id==='unlockBtn') askUnlock(); else loadLevel(+b.dataset.k);});
+function askUnlock(){
+  if(!allCoreDone()){
+    const missing=CORE.filter(L=>!state.done[L.id]);
+    openModal('אתגרי הבונוס עוד נעולים',`הם נפתחים רק אחרי שמשלימים את כל ${CORE.length} השלבים. ${missing.length===1?'נשאר לכם שלב '+missing[0].id:'נשארו לכם שלבים '+missing.map(L=>L.id).join(', ')}.`,
+      [['לשלב '+missing[0].id,()=>loadLevel(LEVELS.indexOf(missing[0])),'primary'],['סגירה',closeModal,'']]);
+    return;
+  }
+  openModal('אתגרי בונוס','סיימתם את כל 10 השלבים! מחכים לכם 5 שלבים קשים יותר: סדר של תנאים, סוגריים עם and ו-or, משתנה עזר ו-if בתוך if. לפתוח אותם?',
+    [['פתחו את האתגרים',unlockAdv,'primary'],['עוד לא',closeModal,'']]);
+}
+function unlockAdv(){ if(!allCoreDone()) return; state.adv=true; store.set(state); closeModal(); loadLevel(LEVELS.findIndex(L=>L.adv)); }
+function randomItems(n){
+  const C=['red','blue','green','yellow'],S=['box','ball','cone'];
+  return Array.from({length:n},()=>I(C[Math.random()*4|0],S[Math.random()*3|0],1+(Math.random()*20|0)));
+}
+function loadLevel(k){
+  stopRun(); closeModal();
+  lvIdx=k; level=LEVELS[k]; state.last=k; store.set(state);
+  $('lvlNum').textContent=level.sandbox?'חופשי':(level.adv?'בונוס · שלב ':'שלב ')+(level.num||level.id);
+  $('lvlNum').classList.toggle('adv',!!level.adv);
+  $('lvlName').textContent=level.name;
+  $('lvlIntro').textContent=level.intro;
+  $('lvlGoal').innerHTML=level.goal.map(g=>`<li>${g}</li>`).join('');
+  $('hintBox').hidden=true; $('hintBox').innerHTML=level.hint; $('hintBtn').textContent='רמז';
+  codeEl.value=state.code[level.id]!=null?state.code[level.id]:level.starter;
+  marks={}; runView=false; hideErr(); renderOverlay(); codeEl.scrollTop=0; syncScroll();
+  runItems=level.sandbox?randomItems(8):level.items;
+  renderQueue(runItems);
+  setLogFilter('all'); $('badCount').textContent='0';
+  logEl.innerHTML='<p class="empty">לחצו על "הפעילו את המסוע". כל פריט יעבור בסורק, הקוד ירוץ עליו, ותראו כאן איזה תנאי יצא True, איזה False, ואיזה ענף רץ.</p>';
+  $('score').textContent=`${runItems.length} פריטים בתור`;
+  resetHud(); renderNav();
+  if(G) { clearScene(); spawnPreview(runItems[0]); }
+}
+function renderQueue(items){
+  $('queue').innerHTML=items.map((it,k)=>`<div class="q" id="q${k}" title="color=&quot;${it.color}&quot; shape=&quot;${it.shape}&quot; weight=${it.weight}"><span class="chip-shape ${it.shape}" style="--c:${COLOR_HEX[it.color]}"></span>${it.weight}<span class="mark"></span></div>`).join('');
+}
+function setQ(k,st){ const q=$('q'+k); if(!q) return; q.className='q '+st; q.querySelector('.mark').textContent=st==='ok'?'✓':st==='bad'?'✗':''; if(st==='cur') q.scrollIntoView({block:'nearest',inline:'nearest'}); }
+function resetHud(){
+  $('hudCount').textContent='ממתין';
+  $('hudVals').innerHTML='<span class="k">color</span> <span class="eq">=</span> <span class="s">?</span><br><span class="k">shape</span> <span class="eq">=</span> <span class="s">?</span><br><span class="k">weight</span> <span class="eq">=</span> <span class="n">?</span>';
+  $('hudVerdict').textContent=''; $('hudVerdict').className='hud-verdict';
+}
+function showHud(it,k,n){
+  $('hudCount').textContent=`פריט ${k+1}/${n}`;
+  $('hudVals').innerHTML=`<span class="k">color</span> <span class="eq">=</span> <span class="s">"${it.color}"</span><br><span class="k">shape</span> <span class="eq">=</span> <span class="s">"${it.shape}"</span><br><span class="k">weight</span> <span class="eq">=</span> <span class="n">${it.weight}</span>`;
+  $('hudVerdict').textContent='סורק...'; $('hudVerdict').className='hud-verdict';
+}
+let logFilter='all';
+function updateFilterEmpty(){
+  logEl.querySelectorAll('.filter-empty').forEach(x=>x.remove());
+  if(logFilter==='bad'&&!logEl.querySelector('.entry.bad,.entry.cur')&&logEl.querySelector('.entry')){
+    const p=document.createElement('p'); p.className='empty filter-empty'; p.textContent=running?'עד עכשיו אף פריט לא נכשל.':'אף פריט לא נכשל בריצה הזאת 🎉'; logEl.appendChild(p);
+  }
+}
+function setLogFilter(f){
+  logFilter=f; logEl.classList.toggle('only-bad',f==='bad');
+  $('logFilter').querySelectorAll('button').forEach(b=>{ const on=b.dataset.f===f; b.classList.toggle('on',on); b.setAttribute('aria-pressed',on); });
+  updateFilterEmpty();
+}
+function updateBadCount(){ $('badCount').textContent=logEl.querySelectorAll('.entry.bad').length; updateFilterEmpty(); }
+$('logFilter').addEventListener('click',e=>{ const b=e.target.closest('button[data-f]'); if(b) setLogFilter(b.dataset.f); });
+function readAsHtml(s){ return esc(s).replace(/\u0001/g,'<span class="impl">(</span>').replace(/\u0002/g,'<span class="impl">)</span>'); }
+function newEntry(it,k){
+  const el=document.createElement('div'); el.className='entry cur';
+  el.innerHTML=`<div class="e-head"><span class="chip-shape ${it.shape}" style="--c:${COLOR_HEX[it.color]}"></span><span class="e-title">פריט ${k+1}</span><code class="e-vals" dir="ltr">color="${it.color}" shape="${it.shape}" weight=${it.weight}</code></div><div class="e-steps"></div><div class="e-verdict"></div>`;
+  logEl.prepend(el); logEl.scrollTop=0; return el;
+}
+function addStep(entry,ev){
+  const d=document.createElement('div'); d.className='step';
+  let body='';
+  switch(ev.kind){
+    case 'cond': {
+      const v=ev.value, isB=typeof v==='boolean';
+      body=`<code dir="ltr">${esc(ev.src)}</code><span class="pill ${ev.truth?'t':'f'}" dir="ltr">${isB?(v?'True':'False'):esc(pyRepr(v))+' → '+(ev.truth?'True':'False')}</span>`;
+      if(ev.readAs) body+=`<div class="readas">פייתון קורא את התנאי כך: <code dir="ltr">${readAsHtml(ev.readAs)}</code></div>`;
+      if(typeof v==='string') body+=`<div class="tip">התנאי החזיר את הטקסט ${esc(pyRepr(v))} ולא True/False. בפייתון טקסט לא ריק תמיד נחשב True! אולי חסר <code dir="ltr">color ==</code> לפניו?</div>`;
+      break; }
+    case 'else': body='<code dir="ltr">else</code><span class="muted">כל התנאים שמעליו היו False</span>'; break;
+    case 'action': body=`<code dir="ltr">${ev.name}()</code><span class="pill a-${ev.name}">${HEB[ev.name]}</span>`; break;
+    case 'print': body=`<code dir="ltr">print</code><span class="out" dir="auto">${esc(ev.text)}</span>`; break;
+    case 'assign': body=`<code dir="ltr">${esc(ev.name)} = ${esc(pyRepr(ev.value))}</code>`; break;
+    case 'pass': body='<code dir="ltr">pass</code><span class="muted">לא עושה כלום</span>'; break;
+    case 'warn': body=`<div class="tip">${esc(ev.msg)}</div>`; break;
+    case 'error': body=`<span class="errtxt">שגיאה: ${esc(ev.msg)}</span>`; break;
+  }
+  d.innerHTML=`<span class="s-ln">${ev.line?'שורה '+ev.line:''}</span>${body}`;
+  entry.querySelector('.e-steps').appendChild(d);
+}
+function verdictText(o){
+  if(o.ok) return level.sandbox?`✓ נשלח ${HEB[o.dest]}`:'✓ נכון!';
+  if(o.reason==='error') return `✗ הקוד נעצר בשגיאה בשורה ${o.res.error.line||'?'}, אז הפריט נפל לתקלה.`;
+  if(o.reason==='none') return '✗ אף פקודה לא הופעלה, אז הפריט נפל לתקלה. כל התנאים היו False ולא היה else שיתפוס אותו.';
+  if(o.reason==='multi') return `✗ הפריט קיבל ${o.res.actions.length} פקודות (${o.res.actions.map(a=>`<code>${a}()</code>`).join(' ואז ')}) ונתקע. כדי שרק ענף אחד ירוץ, משתמשים ב-elif.`;
+  return `✗ נשלח ${HEB[o.dest]} עם <code>${o.dest}()</code>, אבל לפי הכלל היה צריך <code>${o.exp}()</code>.`;
+}
+
+/* ---------- run flow ---------- */
+const STEP=0.5;
+/* ---------- debug: step through the code line by line ---------- */
+let debugMode=false, debugItemAuto=false, stepResolve=null, dbgPrevVars=null, dbgStep=0;
+const DBG_TEXT={
+  cond:ev=>`התנאי <code>${esc(ev.src)}</code> יצא <b>${ev.truth?'True':'False'}</b>`+(ev.truth?', אז הענף שלו רץ.':', אז ממשיכים לבדוק את הענף הבא.')
+    +(ev.readAs?`<br>שימו לב: פייתון מחשב קודם את ה-and, אז הוא קורא את התנאי כך: <code>${readAsHtml(ev.readAs)}</code>`:''),
+  else:()=>'כל התנאים שמעל היו False, אז רץ הענף של <code>else</code>.',
+  action:ev=>`הפקודה <code>${ev.name}()</code> שולחת את הפריט ${HEB[ev.name]}.`,
+  print:ev=>`<code>print</code> הדפיס: <code>${esc(ev.text)}</code>`,
+  assign:ev=>`המשתנה <code>${esc(ev.name)}</code> קיבל את הערך <code>${esc(pyRepr(ev.value))}</code>.`,
+  pass:()=>'<code>pass</code> לא עושה כלום.',
+  warn:ev=>esc(ev.msg),
+  error:ev=>'שגיאה: '+esc(ev.msg)
+};
+function dbgShow(vars,msg,info){
+  $('dbgMsg').innerHTML=msg; $('dbgInfo').textContent=info||'';
+  $('dbgVars').innerHTML=Object.keys(vars).map(k=>`<tr class="${dbgPrevVars&&dbgPrevVars[k]!==vars[k]?'chg':''}"><td>${esc(k)}</td><td>${esc(pyRepr(vars[k]))}</td></tr>`).join('');
+  dbgPrevVars=Object.assign({},vars);
+}
+function stepGate(){ return new Promise(r=>{ stepResolve=r; $('dbgNext').disabled=false; }); }
+function dbgRelease(){ $('dbgNext').disabled=true; if(stepResolve){ const r=stepResolve; stepResolve=null; r(); } }
+function setDebugUI(on){ debugMode=on; $('debugPanel').hidden=!on; if(on){ $('debugPanel').scrollIntoView({block:'nearest'}); } }
+$('dbgNext').onclick=dbgRelease;
+$('dbgItem').onclick=()=>{ debugItemAuto=true; dbgRelease(); };
+$('dbgAll').onclick=()=>{ setDebugUI(false); dbgRelease(); };
+$('dbgStop').onclick=()=>stopRun();
+$('debugBtn').onclick=()=>{ if(running) return; run(true); };
+document.addEventListener('keydown',e=>{ if(debugMode&&stepResolve&&e.key==='F10'){ e.preventDefault(); dbgRelease(); } });
+
+async function playTrace(res,entry,token,item,k,n){
+  marks={}; runView=true; renderOverlay();
+  if(debugMode&&!debugItemAuto){
+    dbgPrevVars=null; dbgStep=0;
+    dbgShow({color:item.color,shape:item.shape,weight:item.weight},`פריט ${k+1} הגיע לסורק. לחצו על <b>צעד הבא</b> כדי להריץ את השורה הראשונה.`,`פריט ${k+1}/${n}`);
+    await stepGate(); if(token!==runToken) return;
+  }
+  for(const ev of res.trace){
+    if(token!==runToken) return;
+    for(const k in marks) if(marks[k].cls==='cur') marks[k].cls='exec';
+    if(ev.line){
+      const m=marks[ev.line]||(marks[ev.line]={});
+      m.cls=ev.kind==='error'?'err':'cur';
+      if(ev.kind==='error'){ m.badge={text:'✗ שגיאה',cls:'f'}; setErrBox(ev.line,ev.msg,'שגיאה בזמן ריצה.'); }
+      if(ev.kind==='cond') m.badge={text:ev.truth?'True':'False',cls:ev.truth?'t':'f'};
+      if(ev.kind==='action') m.badge={text:'→ '+HEB[ev.name],cls:'act'};
+      renderOverlay(); scrollToLine(ev.line);
+    }
+    addStep(entry,ev);
+    if(G){ if(ev.kind==='cond') setLamp(ev.truth?'#3ddc84':'#ff5d5d',2.2); else if(ev.kind==='action') setLamp(DIR_HEX[ev.name],2.4); else if(ev.kind==='error') setLamp('#ff5d5d',3); }
+    if(debugMode&&!debugItemAuto){
+      dbgStep++; dbgShow(ev.vars||{},DBG_TEXT[ev.kind]?DBG_TEXT[ev.kind](ev):'',`פריט ${k+1}/${n} · צעד ${dbgStep}`+(ev.line?` · שורה ${ev.line}`:''));
+      await stepGate(); if(token!==runToken) return;
+    } else await wait(ev.kind==='warn'?0.15:STEP);
+  }
+  if(debugMode) $('dbgMsg').innerHTML='הקוד של הפריט הזה הסתיים. הפריט נוסע לפח, ואחריו מגיע הפריט הבא.';
+  for(const k in marks) if(marks[k].cls==='cur') marks[k].cls='exec';
+  renderOverlay();
+}
+async function processItem(it,k,n,prog,token){
+  setQ(k,'cur');
+  let m=null;
+  if(G){
+    removePreview();
+    m=makeItem(it); m.position.set(SPAWN_X,itemY(m),0); m.scale.setScalar(.01);
+    await tween(.3,p=>m.scale.setScalar(Math.max(.01,easeOut(p))));
+    beltOn.main=true; await moveX(m,SCAN_X,4.4); beltOn.main=false;
+    scanning=true;
+  }
+  showHud(it,k,n);
+  const entry=newEntry(it,k);
+  const res=runProgram(prog,it);
+  await wait(.25);
+  debugItemAuto=false;
+  await playTrace(res,entry,token,it,k,n);
+  if(token!==runToken) return false;
+  let dest=null, reason='';
+  if(res.error) reason='error'; else if(!res.actions.length) reason='none'; else if(res.actions.length>1) reason='multi'; else dest=res.actions[0];
+  const exp=level.sandbox?null:level.expect(it);
+  const ok=!!dest&&(level.sandbox||dest===exp);
+  if(G){
+    scanning=false; setLamp(dest?DIR_HEX[dest]:'#ff5d5d',2.5);
+    beltOn.main=true; await moveX(m,T.x,4.4); beltOn.main=false;
+    if(dest){ await rotateTable(dest,m); await alongExit(m,dest); await dropIntoBin(m,dest,ok); }
+    else { await shakeTable(); await tumbleToScrap(m); }
+    setLamp('#ffb020',.9);
+  } else await wait(.4);
+  const o={ok,dest,exp,reason,res};
+  entry.classList.remove('cur'); entry.classList.add(ok?'ok':'bad'); updateBadCount();
+  const vd=entry.querySelector('.e-verdict'); vd.className='e-verdict '+(ok?'ok':'bad'); vd.innerHTML=verdictText(o);
+  const mixed=!ok&&res.trace.find(ev=>ev.kind==='cond'&&ev.readAs);
+  if(mixed) vd.innerHTML+=`<div class="tip">בתנאי בשורה ${mixed.line} יש <code dir="ltr">and</code> ו-<code dir="ltr">or</code> בלי סוגריים. פייתון מחשב קודם את ה-and, כמו שכפל מחושב לפני חיבור, ולכן הוסיף סוגריים בעצמו (הם מסומנים באדום ביומן). זה מה שהתכוונתם?</div>`;
+  $('hudVerdict').className='hud-verdict '+(ok?'ok':'bad'); $('hudVerdict').textContent=ok?'✓ נכון':'✗ לא נכון';
+  setQ(k,ok?'ok':'bad');
+  return ok;
+}
+async function run(debug){
+  if(running){ stopRun(); return; }
+  if(typeof debug!=='boolean') debug=false;
+  hideErr(); closeModal();
+  let prog;
+  try{ prog=parseProgram(codeEl.value); }catch(e){ showErr(e); return; }
+  if(!prog.length){ showErr({message:'הקוד ריק. כתבו לפחות if אחד.'}); return; }
+  if(level.sandbox) runItems=randomItems(8);
+  if(G) clearScene();
+  renderQueue(runItems); logEl.innerHTML=''; setLogFilter('all'); updateBadCount();
+  running=true; const token=++runToken; setRunUI(true); setDebugUI(debug);
+  let good=0,bad=0;
+  for(let k=0;k<runItems.length;k++){
+    const ok=await processItem(runItems[k],k,runItems.length,prog,token);
+    if(token!==runToken) return;
+    ok?good++:bad++;
+    $('score').innerHTML=`<b class="ok">✓ ${good}</b> · <b class="bad">✗ ${bad}</b> · נשארו ${runItems.length-k-1}`;
+  }
+  running=false; setRunUI(false); setDebugUI(false);
+  for(const k in marks) if(marks[k].cls!=='err') delete marks[k];
+  runView=false; renderOverlay();
+  finish(good,runItems.length);
+}
+function stopRun(){
+  runToken++; tweens.length=0; running=false; setRunUI(false); setDebugUI(false); dbgRelease();
+  beltOn.main=false; beltOn.exit=null; scanning=false;
+  if(G) setLamp('#ffb020',.9);
+  marks={}; runView=false; renderOverlay();
+}
+function setRunUI(on){
+  const b=$('runBtn'); b.textContent=on?'■ עצרו':'▶ הפעילו את המסוע'; b.classList.toggle('stop',on);
+  codeEl.readOnly=on; $('formatBtn').disabled=on; $('debugBtn').disabled=on;
+}
+function finish(good,n){
+  if(level.sandbox){ openModal('המיון הסתיים',`${good} מתוך ${n} פריטים נשלחו לפח. אפשר להריץ שוב עם פריטים חדשים, או לתת לחבר לנחש את הכלל שלכם.`,[['סגירה',closeModal,'']]); return; }
+  if(good===n){
+    const wasAllDone=allCoreDone();
+    state.done[level.id]=true; store.set(state); renderNav(); if(G) confetti();
+    let nk=-1; for(let k=lvIdx+1;k<LEVELS.length;k++) if(isVisible(LEVELS[k])){ nk=k; break; }
+    if(!level.adv&&!wasAllDone&&allCoreDone())
+      openModal('השלב הושלם!',`כל ${n} הפריטים מוינו נכון. סיימתם את כל 10 השלבים, ואתגרי הבונוס נפתחו בשבילכם!`,[['לאתגרי הבונוס',unlockAdv,'primary'],['אחר כך',closeModal,'']]);
+    else if(!level.adv&&!allCoreDone()){
+      const left=CORE.length-coreDone();
+      openModal('השלב הושלם!',`כל ${n} הפריטים מוינו נכון. ${left===1?'נשאר עוד שלב אחד':'נשארו עוד '+left+' שלבים'} עד שאתגרי הבונוס נפתחים.`,nk>=0?[['לשלב הבא',()=>loadLevel(nk),'primary'],['להישאר כאן',closeModal,'']]:[['סגירה',closeModal,'primary']]);
+    }
+    else if(level.id===105)
+      openModal('ניצחתם את הבוס הסופי!',`כל ${n} הפריטים מוינו נכון. עברתם את כל אתגרי הבונוס.`,[['למצב חופשי',()=>loadLevel(nk),'primary'],['להישאר כאן',closeModal,'']]);
+    else openModal('השלב הושלם!',`כל ${n} הפריטים מוינו נכון.`,nk>=0?[['לשלב הבא',()=>loadLevel(nk),'primary'],['להישאר כאן',closeModal,'']]:[['סגירה',closeModal,'primary']]);
+  } else {
+    openModal(`${good} מתוך ${n}`,'פתחו ביומן את הפריטים שמסומנים ב-✗, בדקו איזה ענף רץ ולמה, תקנו את הקוד והריצו שוב.',[['לתקן את הקוד',()=>{closeModal();codeEl.focus();},'primary']]);
+  }
+}
+function openModal(t,txt,actions){
+  $('mTitle').textContent=t; $('mText').textContent=txt;
+  $('mActions').innerHTML=''; actions.forEach(([label,fn,cls])=>{const b=document.createElement('button'); b.type='button'; b.className='btn '+cls; b.textContent=label; b.onclick=fn; $('mActions').appendChild(b);});
+  $('modal').hidden=false;
+}
+function closeModal(){ $('modal').hidden=true; }
+/* ---------- progress file: save / load / reset ---------- */
+const PROGRESS_APP='sort-factory';
+/* Progress file = "SORTFACTORY1:" + Base64(JSON {b: body, s: checksum}). The checksum (salted cyrb53)
+   makes a hand-edited file fail to load; it deters casual edits, it is not real security. */
+const PF_PREFIX='SORTFACTORY1:', PF_SALT='mifal-hamiyun|if-elif-else|2026';
+function cyrb53(str,seed=0){
+  let h1=0xdeadbeef^seed,h2=0x41c6ce57^seed;
+  for(let i=0;i<str.length;i++){const ch=str.charCodeAt(i); h1=Math.imul(h1^ch,2654435761); h2=Math.imul(h2^ch,1597334677);}
+  h1=Math.imul(h1^(h1>>>16),2246822507)^Math.imul(h2^(h2>>>13),3266489909);
+  h2=Math.imul(h2^(h2>>>16),2246822507)^Math.imul(h1^(h1>>>13),3266489909);
+  return (4294967296*(2097151&h2)+(h1>>>0)).toString(36);
+}
+function toB64(s){ const bytes=new TextEncoder().encode(s); let bin=''; for(let i=0;i<bytes.length;i+=0x8000) bin+=String.fromCharCode.apply(null,bytes.subarray(i,i+0x8000)); return btoa(bin); }
+function fromB64(b){ const bin=atob(b); const bytes=new Uint8Array(bin.length); for(let i=0;i<bin.length;i++) bytes[i]=bin.charCodeAt(i); return new TextDecoder().decode(bytes); }
+function encodeProgress(savedAt){
+  const body=JSON.stringify({app:PROGRESS_APP,version:3,savedAt,state:{done:state.done,code:state.code,last:state.last||0,adv:!!state.adv}});
+  return PF_PREFIX+toB64(JSON.stringify({b:body,s:cyrb53(PF_SALT+body)}));
+}
+function decodeProgress(text){
+  const t=String(text).replace(/\s+/g,'');
+  if(!t.startsWith(PF_PREFIX)) return {err:'format'};
+  let wrap; try{ wrap=JSON.parse(fromB64(t.slice(PF_PREFIX.length))); }catch(e){ return {err:'format'}; }
+  if(!wrap||typeof wrap.b!=='string'||typeof wrap.s!=='string') return {err:'format'};
+  if(cyrb53(PF_SALT+wrap.b)!==wrap.s) return {err:'tampered'};
+  try{ return {obj:JSON.parse(wrap.b)}; }catch(e){ return {err:'format'}; }
+}
+let dlPromise=null;
+function getDownloads(){
+  if(!dlPromise&&window.claude&&typeof window.claude.use==='function') dlPromise=window.claude.use('downloads').catch(()=>null);
+  return dlPromise||Promise.resolve(null);
+}
+function progressSummary(s){
+  const n=CORE.filter(L=>s.done[L.id]).length, adv=LEVELS.filter(L=>L.adv&&s.done[L.id]).length;
+  return `${n} מתוך ${CORE.length} שלבים הושלמו`+(s.adv&&n===CORE.length?`, ו-${adv} מתוך 5 אתגרי בונוס`:'');
+}
+function openProgress(){
+  stopRun();
+  openModal('שמירה וטעינה',`${progressSummary(state)}. שמרו את ההתקדמות לקובץ ושלחו אותו לעצמכם, ובבית טענו אותו כדי להמשיך מאותה נקודה.`,
+    [['שמירה לקובץ',saveProgress,'primary'],['טעינה מקובץ',()=>$('loadInput').click(),''],['איפוס הכל',askResetProgress,''],['סגירה',closeModal,'ghost']]);
+}
+async function saveProgress(){
+  const d=new Date(), pad=x=>String(x).padStart(2,'0');
+  const filename=`sort-factory-progress-${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}.txt`;
+  const data=encodeProgress(d.toISOString());
+  const dl=await getDownloads();
+  if(dl){
+    try{ await dl.save({filename,data}); openModal('הקובץ נשמר',`שמרתם את הקובץ ${filename}. שלחו אותו לעצמכם (במייל, בוואטסאפ או בדרייב), ובבית לחצו על "שמירה וטעינה" ואז "טעינה מקובץ".`,[['סגירה',closeModal,'primary']]); }
+    catch(e){
+      const c=e&&e.code;
+      if(c==='declined') openModal('הקובץ לא נשמר','ביטלתם את השמירה. אפשר לנסות שוב מתי שתרצו.',[['לנסות שוב',saveProgress,'primary'],['סגירה',closeModal,'']]);
+      else if(c==='rate_limited') openModal('רגע אחד','חלון שמירה אחר עוד פתוח. סגרו אותו ונסו שוב.',[['סגירה',closeModal,'primary']]);
+      else if(c==='host_unavailable') openModal('אי אפשר לשמור קובץ כאן','האפליקציה שבה פתחתם את הדף לא יכולה לשמור קבצים. פתחו את הקישור בדפדפן במחשב ונסו שוב.',[['סגירה',closeModal,'primary']]);
+      else openModal('השמירה לא הצליחה','לא הצלחתי לשמור את הקובץ בדפדפן הזה. נסו שוב, או פתחו את הקישור בדפדפן אחר.',[['סגירה',closeModal,'primary']]);
+    }
+    return;
+  }
+  if(!window.claude){ // the page was opened as a plain file, outside Claude: a normal download works
+    const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([data],{type:'text/plain'})); a.download=filename;
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href),4000);
+    openModal('הקובץ נשמר',`הקובץ ${filename} ירד לתיקיית ההורדות.`,[['סגירה',closeModal,'primary']]);
+    return;
+  }
+  openModal('אי אפשר לשמור קובץ כאן','השמירה לקובץ לא זמינה בתצוגה הזאת. פתחו את הקישור בדפדפן במחשב ונסו שוב.',[['סגירה',closeModal,'primary']]);
+}
+function cleanProgress(obj){
+  if(!obj||obj.app!==PROGRESS_APP||typeof obj.state!=='object'||!obj.state) return null;
+  const s=obj.state, ids=new Set(LEVELS.map(L=>String(L.id))), out={done:{},code:{},last:0,adv:!!s.adv};
+  if(s.done&&typeof s.done==='object') for(const k of Object.keys(s.done)) if(ids.has(k)&&s.done[k]) out.done[k]=true;
+  if(s.code&&typeof s.code==='object') for(const k of Object.keys(s.code)) if(ids.has(k)&&typeof s.code[k]==='string'&&s.code[k].length<=20000) out.code[k]=s.code[k];
+  const last=Number(s.last); if(Number.isInteger(last)&&last>=0&&last<LEVELS.length) out.last=last;
+  return out;
+}
+$('loadInput').addEventListener('change',async e=>{
+  const f=e.target.files&&e.target.files[0]; e.target.value='';
+  if(!f) return;
+  const bad=()=>openModal('הקובץ לא מתאים','הקובץ הזה לא נראה כמו קובץ התקדמות של מפעל המיון. בחרו את הקובץ ששמרתם בכפתור "שמירה לקובץ" (שמו מתחיל ב-sort-factory-progress).',[['לבחור קובץ אחר',()=>$('loadInput').click(),'primary'],['סגירה',closeModal,'']]);
+  if(f.size>2000000) return bad();
+  let text; try{ text=await f.text(); }catch(err){ return bad(); }
+  const r=decodeProgress(text);
+  if(r.err==='tampered') return openModal('הקובץ שונה','הקובץ הזה נערך אחרי שנשמר, ולכן אי אפשר לטעון אותו. טענו את הקובץ המקורי ששמרתם.',[['לבחור קובץ אחר',()=>$('loadInput').click(),'primary'],['סגירה',closeModal,'']]);
+  if(r.err) return bad();
+  const obj=r.obj, s=cleanProgress(obj); if(!s) return bad();
+  let when=''; try{ const d=new Date(obj.savedAt); if(!isNaN(d)) when=` (נשמר ב-${d.toLocaleDateString('he-IL')} בשעה ${d.toLocaleTimeString('he-IL',{hour:'2-digit',minute:'2-digit'})})`; }catch(err){}
+  openModal('לטעון את הקובץ?',`בקובץ: ${progressSummary(s)}${when}. ההתקדמות הנוכחית בדפדפן הזה תוחלף בזו שבקובץ.`,
+    [['טענו',()=>applyProgress(s),'primary'],['ביטול',closeModal,'']]);
+});
+function applyProgress(s){
+  state.done=s.done; state.code=s.code; state.last=s.last; state.adv=s.adv; store.set(state);
+  loadLevel(isVisible(LEVELS[s.last])?s.last:0);
+  openModal('ההתקדמות נטענה',`${progressSummary(state)}. אפשר להמשיך מאיפה שהפסקתם.`,[['יאללה',closeModal,'primary']]);
+}
+function askResetProgress(){
+  openModal('לאפס את כל ההתקדמות?','כל השלבים שהשלמתם והקוד שכתבתם בכל השלבים יימחקו מהדפדפן הזה, ואתגרי הבונוס יינעלו שוב. אחרי האיפוס הסיור באפליקציה יופיע שוב. אי אפשר לבטל את זה, אז כדאי לשמור קובץ קודם.',
+    [['שמירה לקובץ קודם',saveProgress,'primary'],['אפסו הכל',doResetProgress,'danger'],['ביטול',closeModal,'']]);
+}
+function doResetProgress(){
+  state.done={}; state.code={}; state.last=0; state.adv=false; store.set(state);
+  try{ localStorage.removeItem('sortFactory.tourSeen'); }catch(e){}
+  loadLevel(0);
+  startTour();
+}
+$('progressBtn').onclick=openProgress;
+getDownloads();
+$('runBtn').onclick=run;
+$('resetBtn').onclick=()=>{ stopRun(); closeModal(); if(G){clearScene(); spawnPreview(runItems[0]);} renderQueue(runItems); resetHud(); $('score').textContent=`${runItems.length} פריטים בתור`; setLogFilter('all'); $('badCount').textContent='0'; logEl.innerHTML='<p class="empty">המסוע מוכן. לחצו על "הפעילו את המסוע".</p>'; };
+$('speedBtn').onclick=()=>{ speedIdx=(speedIdx+1)%SPEEDS.length; $('speedBtn').textContent='מהירות ×'+SPEEDS[speedIdx]; };
+$('hintBtn').onclick=()=>{ const h=$('hintBox'); h.hidden=!h.hidden; $('hintBtn').textContent=h.hidden?'רמז':'הסתרת רמז'; };
+/* Replace the whole code but keep undo/redo working: only the changed middle part is replaced.
+   (Replacing everything at once makes Chrome's redo drop the first line.) */
+function replaceCode(next){
+  const cur=codeEl.value; let a=0; while(a<cur.length&&a<next.length&&cur[a]===next[a]) a++;
+  let e=0; while(e<cur.length-a&&e<next.length-a&&cur[cur.length-1-e]===next[next.length-1-e]) e++;
+  codeEl.focus(); codeEl.setSelectionRange(a,cur.length-e); insertText(next.slice(a,next.length-e));
+}
+let fmtTimer=0;
+function fmtNote(text,warn){ const n=$('fmtNote'); n.textContent=text; n.classList.toggle('warn',!!warn); n.classList.add('show'); clearTimeout(fmtTimer); fmtTimer=setTimeout(()=>n.classList.remove('show'),2600); }
+function beautify(){
+  if(codeEl.readOnly) return;
+  const r=window.Py.formatCode(codeEl.value);
+  if(r.error){ showErr(r.error); setErrBox(r.error.pyLine,r.error.message,'קודם צריך לתקן את השגיאה, ואז אפשר לסדר.'); return; }
+  if(r.unsafe){ fmtNote('לא הצלחתי לסדר את הקוד הזה בבטחה, אז לא שיניתי כלום',true); return; }
+  if(r.code===codeEl.value){ fmtNote('הקוד כבר מסודר ✓'); return; }
+  const before=codeEl.value.slice(0,codeEl.selectionStart).split('\n').length-1, top=codeEl.scrollTop;
+  replaceCode(r.code);
+  const lines=r.code.split('\n'), row=Math.min(before,lines.length-1); let pos=0; for(let i=0;i<row;i++) pos+=lines[i].length+1; pos+=lines[row].length;
+  codeEl.setSelectionRange(pos,pos); codeEl.scrollTop=top; syncScroll();
+  fmtNote('הקוד סודר ✓ (Ctrl+Z מבטל)');
+}
+$('formatBtn').onclick=beautify;
+function doRestore(){ closeModal(); replaceCode(level.starter); codeEl.setSelectionRange(0,0); codeEl.scrollTop=0; syncScroll(); fmtNote('חזרתם לקוד ההתחלתי (Ctrl+Z מבטל)'); }
+$('restoreBtn').onclick=()=>{
+  if(running) return;
+  if(codeEl.value===level.starter){ fmtNote('זה כבר הקוד ההתחלתי'); return; }
+  openModal('לחזור לקוד ההתחלתי?','כל מה שכתבתם בשלב הזה יימחק, ובמקומו יופיע הקוד שהשלב התחיל איתו. בטוחים?',
+    [['כן, למחוק ולחזור',doRestore,'danger'],['ביטול',closeModal,'']]);
+};
+
+/* ---------- tween engine ---------- */
+const tweens=[];
+function tween(dur,fn){ return new Promise(res=>tweens.push({t:0,dur:Math.max(dur,.001),fn,res})); }
+const wait=s=>tween(s,()=>{});
+const easeOut=p=>1-Math.pow(1-p,3), easeInOut=p=>p<.5?4*p*p*p:1-Math.pow(-2*p+2,3)/2;
+
+/* ---------- 3D factory ---------- */
+let G=null;
+const SPAWN_X=-12.4, SCAN_X=-1.2, BELT_Y=1.2;
+let T=null, DIRS=null, SCRAP=null;
+const beltOn={main:false,exit:null}; let scanning=false;
+let floorMesh=null,gridHelper=null,hemi=null;
+let scene,camera,renderer,table,beam,lampMat,lampLight,mainBelt,exitBelts={},bins={},items3d=[],preview=null,confettiBits=[];
+const orbit={theta:.42,phi:.92,r:25,userZoom:false};
+const target={x:-0.3,y:.4,z:0};
+
+function col(h){return new THREE.Color(h).convertSRGBToLinear();}
+function std(c,o){return new THREE.MeshStandardMaterial(Object.assign({color:col(c),roughness:.6,metalness:.25},o||{}));}
+function mesh(geo,mat){const m=new THREE.Mesh(geo,mat); m.castShadow=true; m.receiveShadow=true; return m;}
+function boxM(w,h,d,mat){return mesh(new THREE.BoxGeometry(w,h,d),mat);}
+function canvasTex(w,h,draw){const cv=document.createElement('canvas'); cv.width=w; cv.height=h; draw(cv.getContext('2d'),w,h); const t=new THREE.CanvasTexture(cv); t.encoding=THREE.sRGBEncoding; t.anisotropy=4; return t;}
+function rr(ctx,x,y,w,h,r){ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath();}
+function sprite(tex,w,h){const s=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,transparent:true,depthWrite:false})); s.scale.set(w,h,1); return s;}
+
+function beltTexture(){ return canvasTex(128,64,(c,w,h)=>{ c.fillStyle='#232a3b'; c.fillRect(0,0,w,h); c.strokeStyle='#3a4560'; c.lineWidth=6; for(let x=-32;x<w+32;x+=32){ c.beginPath(); c.moveTo(x,0); c.lineTo(x+16,h/2); c.lineTo(x,h); c.stroke(); } c.fillStyle='rgba(0,0,0,.25)'; c.fillRect(0,0,w,4); c.fillRect(0,h-4,w,4); }); }
+function hazardTexture(){ return canvasTex(64,16,(c,w,h)=>{ c.fillStyle='#16171c'; c.fillRect(0,0,w,h); c.fillStyle='#ffb020'; for(let x=-16;x<w+16;x+=16){ c.beginPath(); c.moveTo(x,h); c.lineTo(x+8,h); c.lineTo(x+16,0); c.lineTo(x+8,0); c.closePath(); c.fill(); } }); }
+
+function makeBelt(len){
+  const g=new THREE.Group();
+  const frame=boxM(len,.42,2.0,std('#2a3245',{metalness:.55,roughness:.45})); frame.position.y=BELT_Y-.23; g.add(frame);
+  const tex=beltTexture(); tex.wrapS=tex.wrapT=THREE.RepeatWrapping; tex.repeat.set(len/1.2,1);
+  const surf=new THREE.Mesh(new THREE.PlaneGeometry(len,1.7),new THREE.MeshStandardMaterial({map:tex,roughness:.9,metalness:0}));
+  surf.rotation.x=-Math.PI/2; surf.position.y=BELT_Y+.004; surf.receiveShadow=true; g.add(surf);
+  const hz=hazardTexture(); hz.wrapS=THREE.RepeatWrapping; hz.repeat.set(len/1.1,1);
+  const railMat=new THREE.MeshStandardMaterial({map:hz,roughness:.5,metalness:.2});
+  for(const z of [-.98,.98]){ const r=boxM(len,.16,.1,railMat); r.position.set(0,BELT_Y+.08,z); g.add(r); }
+  const legMat=std('#1b2131',{metalness:.6}); const n=Math.max(2,Math.round(len/3)+1);
+  for(let k=0;k<n;k++){ const x=-len/2+.35+k*(len-.7)/(n-1); for(const z of [-.75,.75]){ const leg=boxM(.14,BELT_Y-.44,.14,legMat); leg.position.set(x,(BELT_Y-.44)/2,z); g.add(leg);} }
+  g.userData={tex,tile:1.2}; return g;
+}
+function makeBin(dir){
+  const g=new THREE.Group(), c=DIR_HEX[dir], S=2.6, H=1.1, th=.12;
+  const wall=std('#252f48',{metalness:.45,roughness:.5});
+  const rimMat=std(c,{emissive:col(c),emissiveIntensity:.35,roughness:.35});
+  const fl=boxM(S,th,S,wall); fl.position.y=th/2; g.add(fl);
+  for(const s of [-1,1]){
+    const a=boxM(S,H,th,wall); a.position.set(0,H/2,s*(S/2-th/2)); g.add(a);
+    const b=boxM(th,H,S,wall); b.position.set(s*(S/2-th/2),H/2,0); g.add(b);
+    const ra=boxM(S+.02,.1,th+.04,rimMat); ra.position.set(0,H+.05,s*(S/2-th/2)); g.add(ra);
+    const rb=boxM(th+.04,.1,S+.02,rimMat); rb.position.set(s*(S/2-th/2),H+.05,0); g.add(rb);
+  }
+  const glow=new THREE.Mesh(new THREE.PlaneGeometry(S-.3,S-.3),new THREE.MeshBasicMaterial({color:col(c),transparent:true,opacity:.12,blending:THREE.AdditiveBlending,depthWrite:false}));
+  glow.rotation.x=-Math.PI/2; glow.position.y=th+.01; g.add(glow);
+  const meas=document.createElement('canvas').getContext('2d'); meas.font='600 54px "JetBrains Mono", monospace';
+  const LW=Math.max(320,Math.ceil(meas.measureText(dir+'()').width)+120);
+  const label=sprite(canvasTex(LW,150,(x,w,h)=>{ rr(x,6,6,w-12,h-12,22); x.fillStyle='rgba(12,17,30,.88)'; x.fill(); x.lineWidth=5; x.strokeStyle=c; x.stroke(); x.textAlign='center'; x.fillStyle=c; x.font='600 54px "JetBrains Mono", monospace'; x.fillText(dir+'()',w/2,70); x.fillStyle='#e8edf7'; x.direction='rtl'; x.font='500 38px Rubik, sans-serif'; x.fillText(HEB[dir],w/2,122); }),1.08*LW/150,1.08);
+  label.position.y=H+1.25; g.add(label);
+  g.position.copy(T).addScaledVector(DIRS[dir],7);
+  g.userData={rimMat,glow,count:0}; return g;
+}
+function weightLabel(w){
+  return sprite(canvasTex(160,72,(x,W,H)=>{ rr(x,4,4,W-8,H-8,30); x.fillStyle='rgba(12,17,30,.9)'; x.fill(); x.textAlign='center'; x.textBaseline='middle'; x.direction='rtl'; x.fillStyle='#fff'; x.font='700 40px Rubik, sans-serif'; x.fillText(w+' ק״ג',W/2,H/2+2); }),.95,.43);
+}
+function markLabel(ok){
+  return sprite(canvasTex(96,96,(x,W,H)=>{ x.beginPath(); x.arc(W/2,H/2,42,0,Math.PI*2); x.fillStyle=ok?'#1f9d5a':'#d93f4c'; x.fill(); x.lineWidth=5; x.strokeStyle='#0e1422'; x.stroke(); x.fillStyle='#fff'; x.textAlign='center'; x.textBaseline='middle'; x.font='700 52px Rubik, sans-serif'; x.fillText(ok?'✓':'✗',W/2,H/2+3); }),.55,.55);
+}
+function makeItem(it){
+  const s=.62+it.weight*.018; let geo,hh;
+  if(it.shape==='box'){geo=new THREE.BoxGeometry(s,s,s); hh=s/2;}
+  else if(it.shape==='ball'){const r=s*.55; geo=new THREE.SphereGeometry(r,32,20); hh=r;}
+  else {const h=s*1.3; geo=new THREE.ConeGeometry(s*.55,h,28); hh=h/2;}
+  const m=mesh(geo,new THREE.MeshStandardMaterial({color:col(COLOR_HEX[it.color]),roughness:.35,metalness:.08,emissive:new THREE.Color(0)}));
+  if(it.shape!=='ball') m.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo),new THREE.LineBasicMaterial({color:0x0b0f1a,transparent:true,opacity:.4})));
+  const label=weightLabel(it.weight); scene.add(label);
+  m.userData={hh,label}; scene.add(m); items3d.push(m); return m;
+}
+const itemY=m=>BELT_Y+.02+m.userData.hh;
+function disposeObj(o){ o.traverse(x=>{ if(x.geometry) x.geometry.dispose(); if(x.material){ if(x.material.map) x.material.map.dispose(); x.material.dispose(); } }); }
+function removeItem(m){ scene.remove(m); scene.remove(m.userData.label); disposeObj(m); disposeObj(m.userData.label); }
+function clearScene(){ items3d.forEach(removeItem); items3d=[]; preview=null; Object.values(bins).forEach(b=>b.userData.count=0); }
+function spawnPreview(it){ if(!it) return; preview=makeItem(it); preview.position.set(SPAWN_X,itemY(preview),0); }
+function removePreview(){ if(preview){ removeItem(preview); items3d=items3d.filter(x=>x!==preview); preview=null; } }
+function setLamp(c,intensity){ lampMat.emissive=col(c); lampMat.color=col(c); lampLight.color=col(c); lampLight.intensity=intensity; }
+
+function moveX(m,x1,v){ const x0=m.position.x; return tween(Math.abs(x1-x0)/v,p=>{ m.position.x=x0+(x1-x0)*p; if(m.userData.roll) m.rotation.z=-(m.position.x)/m.userData.hh; }); }
+const dirAngle=d=>({straight:0,left:Math.PI/2,right:-Math.PI/2})[d];
+function rotateTable(dest,m){ const a0=table.rotation.y, a1=dirAngle(dest), r0=m.rotation.y; return tween(.4,p=>{ const e=easeInOut(p); table.rotation.y=a0+(a1-a0)*e; m.rotation.y=r0+(a1-a0)*e; }); }
+function alongExit(m,dest){
+  const d=DIRS[dest], p0=m.position.clone(), p1=T.clone().addScaledVector(d,5.25); p1.y=p0.y;
+  beltOn.exit=dest; return tween(p0.distanceTo(p1)/4.2,p=>m.position.lerpVectors(p0,p1,p)).then(()=>{beltOn.exit=null;});
+}
+function dropIntoBin(m,dest,ok){
+  const b=bins[dest], n=b.userData.count++;
+  const p0=m.position.clone(), p1=b.position.clone();
+  p1.x+=(Math.random()-.5)*1.3; p1.z+=(Math.random()-.5)*1.3; p1.y=.12+m.userData.hh+Math.floor(n/5)*.45;
+  const rx=(Math.random()-.5)*2, rz=(Math.random()-.5)*2, r0x=m.rotation.x, r0z=m.rotation.z;
+  return tween(.65,p=>{ m.position.lerpVectors(p0,p1,p); m.position.y=p0.y+(p1.y-p0.y)*p*p+1.1*p*(1-p); m.rotation.x=r0x+rx*p; m.rotation.z=r0z+rz*p; })
+    .then(()=>{ flashBin(dest,ok); const L=m.userData.label; scene.remove(L); disposeObj(L); const mk=markLabel(ok); scene.add(mk); m.userData.label=mk; m.userData.hh*=.8;
+      return tween(.25,p=>{ const s=1+.18*Math.sin(p*Math.PI); m.scale.set(1+(s-1)*.5,1/s,1+(s-1)*.5); }); });
+}
+function flashBin(dest,ok){ const b=bins[dest]; if(!b) return; const rim=b.userData.rimMat, glow=b.userData.glow.material; const base=rim.emissive.clone(); if(!ok){ rim.emissive=col('#ff5d5d'); }
+  tween(.9,p=>{ rim.emissiveIntensity=.35+1.6*(1-p); glow.opacity=.12+.5*(1-p); }).then(()=>{ rim.emissive=base; }); }
+function shakeTable(){ return tween(.45,p=>{ table.position.z=Math.sin(p*Math.PI*8)*.08*(1-p); }); }
+function tumbleToScrap(m){
+  m.material.emissive=col('#ff2a3a'); m.material.emissiveIntensity=.35;
+  const p0=m.position.clone(), p1=SCRAP.clone(); p1.x+=(Math.random()-.5)*1.4; p1.z+=(Math.random()-.5)*1.4; p1.y=m.userData.hh;
+  const spin=new THREE.Vector3(Math.random()*6-3,Math.random()*4,Math.random()*6-3);
+  return tween(.9,p=>{ m.position.lerpVectors(p0,p1,p); m.position.y=p0.y+(p1.y-p0.y)*p*p+1.4*p*(1-p); m.rotation.set(spin.x*p,spin.y*p,spin.z*p); })
+    .then(()=>{ m.rotation.set(m.userData.hh>.35&&Math.random()<.5?Math.PI/2:0,Math.random()*3,0); const L=m.userData.label; scene.remove(L); disposeObj(L); const mk=markLabel(false); scene.add(mk); m.userData.label=mk; });
+}
+function confetti(){
+  if(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const cols=['#ffb020','#2ec5d3','#ff7a59','#a78bfa','#3ddc84','#f6c41a'];
+  for(let k=0;k<160;k++){
+    const m=new THREE.Mesh(new THREE.PlaneGeometry(.2,.11),new THREE.MeshBasicMaterial({color:col(cols[k%cols.length]),side:THREE.DoubleSide}));
+    m.position.set(T.x+(Math.random()-.5)*2,3,(Math.random()-.5)*2);
+    m.userData={v:new THREE.Vector3((Math.random()-.5)*9,5+Math.random()*6,(Math.random()-.5)*9),spin:new THREE.Vector3(Math.random()*8,Math.random()*8,Math.random()*8),life:3.5+Math.random()};
+    scene.add(m); confettiBits.push(m);
+  }
+}
+
+function updateCam(){
+  const {theta,phi,r}=orbit;
+  camera.position.set(target.x+r*Math.sin(phi)*Math.sin(theta),target.y+r*Math.cos(phi),target.z+r*Math.sin(phi)*Math.cos(theta));
+  camera.lookAt(target.x,target.y,target.z);
+}
+function fitCam(){ if(!orbit.userZoom){ const a=camera.aspect; orbit.r=a<.8?42:a<1.2?34:a<1.6?29:26; } updateCam(); }
+
+function init3D(){
+  const stage=$('stage');
+  renderer=new THREE.WebGLRenderer({antialias:true});
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));
+  renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+  renderer.outputEncoding=THREE.sRGBEncoding; renderer.toneMapping=THREE.ACESFilmicToneMapping; renderer.toneMappingExposure=1.15;
+  stage.prepend(renderer.domElement);
+  scene=new THREE.Scene(); scene.fog=new THREE.Fog(0x0e1422,34,70);
+  camera=new THREE.PerspectiveCamera(40,1,.1,200);
+  T=new THREE.Vector3(1.6,0,0);
+  DIRS={left:new THREE.Vector3(0,0,-1),right:new THREE.Vector3(0,0,1),straight:new THREE.Vector3(1,0,0)};
+  SCRAP=new THREE.Vector3(T.x+2.9,0,-2.9);
+
+  hemi=new THREE.HemisphereLight(0xc4d6ff,0x161b28,.6); scene.add(hemi);
+  const sun=new THREE.DirectionalLight(0xfff4e6,1.15); sun.position.set(6,18,12); sun.castShadow=true;
+  sun.shadow.mapSize.set(2048,2048); Object.assign(sun.shadow.camera,{left:-18,right:18,top:14,bottom:-14,near:1,far:50}); sun.shadow.bias=-.0005;
+  scene.add(sun);
+  const fill=new THREE.DirectionalLight(0x6f8cff,.35); fill.position.set(-10,8,-8); scene.add(fill);
+
+  floorMesh=new THREE.Mesh(new THREE.PlaneGeometry(120,120),std('#141b2d',{roughness:.95,metalness:0})); floorMesh.rotation.x=-Math.PI/2; floorMesh.receiveShadow=true; scene.add(floorMesh);
+  apply3DSkin();
+  const pad=new THREE.Mesh(new THREE.RingGeometry(2.0,2.15,64),new THREE.MeshBasicMaterial({color:col('#ffb020'),transparent:true,opacity:.5})); pad.rotation.x=-Math.PI/2; pad.position.set(T.x,.01,0); scene.add(pad);
+
+  // main belt
+  const len=SPAWN_X*-1+.35+.6; mainBelt=makeBelt(len); mainBelt.position.x=SPAWN_X-.6+len/2; scene.add(mainBelt);
+  const startCap=boxM(.3,.7,2.1,std('#1d2436',{metalness:.5})); startCap.position.set(SPAWN_X-.75,BELT_Y-.1,0); scene.add(startCap);
+
+  // scanner arch
+  const steel=std('#3a4560',{metalness:.7,roughness:.35});
+  for(const z of [-1.25,1.25]){ const p=boxM(.24,2.4,.24,steel); p.position.set(SCAN_X,1.2,z); scene.add(p); }
+  const top=boxM(.46,.32,2.78,steel); top.position.set(SCAN_X,2.5,0); scene.add(top);
+  const strip=new THREE.Mesh(new THREE.BoxGeometry(.3,.04,2.3),new THREE.MeshBasicMaterial({color:col('#ffb020')})); strip.position.set(SCAN_X,2.33,0); scene.add(strip);
+  beam=new THREE.Mesh(new THREE.PlaneGeometry(1.1,2.3),new THREE.MeshBasicMaterial({color:col('#ffb020'),transparent:true,opacity:0,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide}));
+  beam.rotation.x=-Math.PI/2; beam.position.set(SCAN_X,BELT_Y+.5,0); scene.add(beam);
+  lampMat=new THREE.MeshStandardMaterial({color:col('#ffb020'),emissive:col('#ffb020'),emissiveIntensity:1.4});
+  const lamp=new THREE.Mesh(new THREE.SphereGeometry(.18,24,16),lampMat); lamp.position.set(SCAN_X,2.84,0); scene.add(lamp);
+  lampLight=new THREE.PointLight(0xffb020,.9,9,2); lampLight.position.set(SCAN_X,2.6,0); scene.add(lampLight);
+  const scanLbl=sprite(canvasTex(256,80,(x,w,h)=>{ rr(x,4,4,w-8,h-8,18); x.fillStyle='rgba(12,17,30,.9)'; x.fill(); x.textAlign='center'; x.textBaseline='middle'; x.fillStyle='#ffb020'; x.font='600 40px "JetBrains Mono", monospace'; x.fillText('if ...?',w/2,h/2+2); }),1.4,.44);
+  scanLbl.position.set(SCAN_X,3.35,0); scene.add(scanLbl);
+
+  // turntable
+  const ped=mesh(new THREE.CylinderGeometry(1.25,1.4,BELT_Y-.05,40),std('#2a3245',{metalness:.6,roughness:.4})); ped.position.set(T.x,(BELT_Y-.05)/2,0); scene.add(ped);
+  table=new THREE.Group(); table.position.set(T.x,BELT_Y-.03,0); scene.add(table);
+  const disk=mesh(new THREE.CylinderGeometry(1.22,1.22,.08,48),std('#323d57',{metalness:.5,roughness:.45})); table.add(disk);
+  const ring=new THREE.Mesh(new THREE.TorusGeometry(1.12,.035,8,64),new THREE.MeshBasicMaterial({color:col('#ffb020')})); ring.rotation.x=Math.PI/2; ring.position.y=.045; table.add(ring);
+  const sh=new THREE.Shape(); [[.95,0],[.35,.45],[.35,.17],[-.65,.17],[-.65,-.17],[.35,-.17],[.35,-.45]].forEach(([x,y],k)=>k?sh.lineTo(x,y):sh.moveTo(x,y)); sh.closePath();
+  const arrow=new THREE.Mesh(new THREE.ShapeGeometry(sh),new THREE.MeshBasicMaterial({color:col('#ffb020'),transparent:true,opacity:.55})); arrow.rotation.x=-Math.PI/2; arrow.position.y=.05; table.add(arrow);
+
+  // exits + bins
+  for(const d of ['left','right','straight']){
+    const b=makeBelt(4); b.position.copy(T).addScaledVector(DIRS[d],3.3); b.rotation.y=dirAngle(d); scene.add(b); exitBelts[d]=b;
+    const bin=makeBin(d); scene.add(bin); bins[d]=bin;
+  }
+  // scrap zone
+  const scrapDisk=new THREE.Mesh(new THREE.CircleGeometry(1.35,48),new THREE.MeshStandardMaterial({color:col('#3a1720'),emissive:col('#ff2a3a'),emissiveIntensity:.15,roughness:.9}));
+  scrapDisk.rotation.x=-Math.PI/2; scrapDisk.position.set(SCRAP.x,.012,SCRAP.z); scrapDisk.receiveShadow=true; scene.add(scrapDisk);
+  const scrapRing=new THREE.Mesh(new THREE.RingGeometry(1.35,1.5,48),new THREE.MeshBasicMaterial({map:(()=>{const t=hazardTexture(); t.wrapS=THREE.RepeatWrapping; t.repeat.set(10,1); return t;})(),side:THREE.DoubleSide}));
+  scrapRing.rotation.x=-Math.PI/2; scrapRing.position.set(SCRAP.x,.014,SCRAP.z); scene.add(scrapRing);
+  const scrapLbl=sprite(canvasTex(256,96,(x,w,h)=>{ rr(x,4,4,w-8,h-8,20); x.fillStyle='rgba(40,10,16,.9)'; x.fill(); x.lineWidth=4; x.strokeStyle='#ff5d5d'; x.stroke(); x.textAlign='center'; x.textBaseline='middle'; x.direction='rtl'; x.fillStyle='#ffc1c6'; x.font='500 44px Rubik, sans-serif'; x.fillText('תקלה',w/2,h/2+2); }),1.5,.56);
+  scrapLbl.position.set(SCRAP.x,1.4,SCRAP.z); scene.add(scrapLbl);
+
+  // camera controls
+  const cv=renderer.domElement; let drag=null;
+  cv.addEventListener('pointerdown',e=>{drag={x:e.clientX,y:e.clientY}; cv.setPointerCapture(e.pointerId);});
+  cv.addEventListener('pointermove',e=>{ if(!drag) return; orbit.theta-=(e.clientX-drag.x)*.006; orbit.phi=Math.min(1.4,Math.max(.25,orbit.phi-(e.clientY-drag.y)*.005)); drag={x:e.clientX,y:e.clientY}; updateCam(); });
+  const end=()=>drag=null; cv.addEventListener('pointerup',end); cv.addEventListener('pointercancel',end);
+  cv.addEventListener('wheel',e=>{ e.preventDefault(); orbit.userZoom=true; orbit.r=Math.min(55,Math.max(9,orbit.r*(1+e.deltaY*.001))); updateCam(); },{passive:false});
+  cv.addEventListener('dblclick',()=>{ orbit.theta=.42; orbit.phi=.92; orbit.userZoom=false; fitCam(); });
+
+  const resize=()=>{ const w=stage.clientWidth, h=stage.clientHeight; if(!w||!h) return; renderer.setSize(w,h); camera.aspect=w/h; camera.updateProjectionMatrix(); fitCam(); };
+  new ResizeObserver(resize).observe(stage); resize();
+
+  const clock=new THREE.Clock(); let time=0;
+  (function loop(){
+    requestAnimationFrame(loop);
+    const dt=Math.min(clock.getDelta(),.05), sdt=dt*SPEEDS[speedIdx]; time+=dt;
+    for(let k=tweens.length-1;k>=0;k--){ const tw=tweens[k]; tw.t+=sdt; const p=Math.min(1,tw.t/tw.dur); tw.fn(p); if(p>=1){ tweens.splice(k,1); tw.res(); } }
+    if(beltOn.main) mainBelt.userData.tex.offset.x-=4.4*sdt/mainBelt.userData.tile;
+    if(beltOn.exit) exitBelts[beltOn.exit].userData.tex.offset.x-=4.2*sdt/1.2;
+    beam.material.opacity=scanning?.22+.12*Math.sin(time*14):Math.max(0,beam.material.opacity-dt*2);
+    beam.position.y=BELT_Y+.15+(Math.sin(time*5)*.5+.5)*1.0;
+    if(!running) lampMat.emissiveIntensity=1+.5*Math.sin(time*2.4);
+    arrow.material.opacity=.4+.25*Math.sin(time*3);
+    for(const m of items3d){ const L=m.userData.label; L.position.set(m.position.x,m.position.y+m.userData.hh*m.scale.y+.42,m.position.z); }
+    for(let k=confettiBits.length-1;k>=0;k--){ const c=confettiBits[k], u=c.userData; u.v.y-=9.8*dt; c.position.addScaledVector(u.v,dt); if(c.position.y<.03){c.position.y=.03; u.v.multiplyScalar(0);} c.rotation.x+=u.spin.x*dt; c.rotation.y+=u.spin.y*dt; u.life-=dt; if(u.life<=0){ scene.remove(c); disposeObj(c); confettiBits.splice(k,1);} }
+    renderer.render(scene,camera);
+  })();
+}
+
+/* ---------- skin (dark / light) ---------- */
+const isLight=()=>document.documentElement.getAttribute('data-skin')==='light';
+function apply3DSkin(){
+  if(!scene) return;
+  const L=isLight(), bg=L?col('#e8edf4'):new THREE.Color(0x0e1422);
+  scene.background=bg; scene.fog.color.copy(bg);
+  floorMesh.material.color=col(L?'#d9e0ea':'#141b2d');
+  if(gridHelper){ scene.remove(gridHelper); disposeObj(gridHelper); }
+  gridHelper=new THREE.GridHelper(60,60,L?0x56637d:0x26324f,L?0x7c89a2:0x1b2540); gridHelper.position.y=.005; scene.add(gridHelper);
+  hemi.intensity=L?.8:.6; renderer.toneMappingExposure=L?1.05:1.15;
+}
+function updateThemeBtn(){ $('themeBtn').innerHTML=isLight()?'<span aria-hidden="true">☾</span> מצב כהה':'<span aria-hidden="true">☀</span> מצב בהיר'; }
+function setSkin(light){
+  if(light) document.documentElement.setAttribute('data-skin','light'); else document.documentElement.removeAttribute('data-skin');
+  try{ localStorage.setItem('sortFactory.skin',light?'light':'dark'); }catch(e){}
+  updateThemeBtn(); if(G) apply3DSkin();
+}
+$('themeBtn').onclick=()=>setSkin(!isLight());
+
+/* ---------- text size ---------- */
+const ZOOMS=[.9,1,1.15,1.3,1.5];
+let zoomIdx=(()=>{ const z=parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--ui-zoom'))||1; const k=ZOOMS.indexOf(z); return k<0?1:k; })();
+function applyZoom(k){
+  zoomIdx=Math.max(0,Math.min(ZOOMS.length-1,k));
+  document.documentElement.style.setProperty('--ui-zoom',ZOOMS[zoomIdx]);
+  try{ localStorage.setItem('sortFactory.zoom',ZOOMS[zoomIdx]); }catch(e){}
+  $('fontDown').disabled=zoomIdx===0; $('fontUp').disabled=zoomIdx===ZOOMS.length-1;
+  syncScroll(); requestAnimationFrame(()=>placeTour());
+}
+$('fontDown').onclick=()=>applyZoom(zoomIdx-1);
+$('fontUp').onclick=()=>applyZoom(zoomIdx+1);
+
+/* ---------- draggable border between the code panel and the factory ---------- */
+const PANEL_DEFAULT=450, appEl=document.querySelector('.app'), splitEl=$('splitter');
+let panelW=parseInt(getComputedStyle(document.documentElement).getPropertyValue('--panel-w'),10)||PANEL_DEFAULT;
+function setPanelW(w,save){
+  const max=Math.max(320,appEl.clientWidth-330);
+  panelW=Math.round(Math.min(max,Math.max(320,w)));
+  document.documentElement.style.setProperty('--panel-w',panelW+'px');
+  splitEl.setAttribute('aria-valuenow',panelW);
+  if(save) try{ localStorage.setItem('sortFactory.panelW',panelW); }catch(e){}
+}
+splitEl.addEventListener('pointerdown',e=>{
+  e.preventDefault(); splitEl.setPointerCapture(e.pointerId); splitEl.classList.add('drag'); document.body.classList.add('resizing');
+  const right=appEl.getBoundingClientRect().right;
+  const move=ev=>setPanelW(right-ev.clientX-5,false);
+  const up=()=>{ splitEl.classList.remove('drag'); document.body.classList.remove('resizing'); splitEl.removeEventListener('pointermove',move); splitEl.removeEventListener('pointerup',up); splitEl.removeEventListener('pointercancel',up); setPanelW(panelW,true); };
+  splitEl.addEventListener('pointermove',move); splitEl.addEventListener('pointerup',up); splitEl.addEventListener('pointercancel',up);
+});
+splitEl.addEventListener('dblclick',()=>setPanelW(PANEL_DEFAULT,true));
+splitEl.addEventListener('keydown',e=>{
+  const step=e.shiftKey?80:24;
+  if(e.key==='ArrowLeft'){ e.preventDefault(); setPanelW(panelW+step,true); }
+  else if(e.key==='ArrowRight'){ e.preventDefault(); setPanelW(panelW-step,true); }
+});
+addEventListener('resize',()=>setPanelW(panelW,false));
+
+/* ---------- guided tour ---------- */
+const TOUR=[
+ {title:'ברוכים הבאים למפעל המיון!',html:'<p>במפעל הזה מגיעים פריטים על מסוע, והקוד שאתם כותבים בפייתון מחליט לאן כל פריט ייסע.</p><p>בסיור הקצר הזה תכירו את כל חלקי המסך. אפשר לדלג בכל רגע, ולעבור בין הצעדים גם עם החצים במקלדת.</p>'},
+ {sel:'.mission',title:'המשימה של השלב',html:'<p>כאן כתוב מה צריך לעשות בשלב: איזה פריט צריך להגיע לאיזה פח. קראו את המשימה לפני שמתחילים לכתוב קוד.</p>'},
+ {sel:'#stage',title:'המפעל',html:'<p>הפריטים נוסעים על המסוע אל הסורק. כל פריט הוא קופסה, כדור או קונוס, בצבע ובמשקל משלו.</p><p>גררו עם העכבר כדי לסובב את המפעל, וגללו כדי להתקרב. לחיצה כפולה מחזירה למבט ההתחלתי.</p>'},
+ {sel:'#hud',pos:'right',title:'הסורק',html:'<p>כשפריט מגיע לסורק, רואים כאן את הערכים שלו בשלושה משתנים: <code>color</code>, <code>shape</code> ו-<code>weight</code>.</p><p>הקוד שלכם רץ מחדש על כל פריט, עם הערכים של אותו פריט.</p>'},
+ {sel:'.legend',fb:'#stage',pos:'left',title:'הפחים',html:'<p>הקוד צריך להפעיל בדיוק פקודה אחת, והפריט נשלח לפח שלה:</p><div class="dirs"><span><code>left()</code> שמאלה</span><span><code>right()</code> ימינה</span><span><code>straight()</code> ישר</span></div><p>אם לא הופעלה אף פקודה, אם הופעלו שתיים, או אם הייתה שגיאה, הפריט נופל לאזור התקלה האדום.</p>'},
+ {sel:'.editor-wrap',title:'עורך הקוד',html:'<p>כאן כותבים את הקוד. אחרי שורה שנגמרת בנקודתיים, Enter מזיח את השורה הבאה לבד. Tab מוסיף 4 רווחים, ו-Shift+Tab מוריד.</p><p>בזמן ההקלדה מופיעות הצעות להשלמה: בוחרים בחצים ומאשרים ב-Enter או ב-Tab. משתנים שאתם יוצרים, כמו <code>price</code>, נצבעים כמו המשתנים של הפריט.</p><p>אם יש בקוד שגיאה, תופיע מעליו הודעה שמסבירה מה לא בסדר ובאיזו שורה.</p>'},
+ {sel:'.editor-bar',title:'כפתורי העורך',html:'<p><b>✨ סידור הקוד</b> מסדר רווחים והזחות בלחיצה אחת (או Shift+Alt+F).</p><p><b>↺ קוד התחלתי</b> מחזיר את הקוד שהשלב התחיל איתו, אחרי שאלת אישור.</p><p>Ctrl+Z מבטל כל שינוי, ו-Ctrl+Y מחזיר אותו.</p>'},
+ {sel:'#palette',title:'כפתורי קיצור',html:'<p>לחיצה על כפתור מוסיפה אותו לקוד, במקום שבו נמצא הסמן, כולל הרווחים מסביב. יש כאן משתנים, ערכים, פקודות, מילים שמורות וכל האופרטורים שצריך בשלבים, כמו <code>==</code>, <code>&gt;=</code>, <code>%</code> ו-<code>+=</code>.</p>'},
+ {sel:'.controls',title:'הפעלה',html:'<p><b>הפעילו את המסוע</b> מריץ את הקוד על כל הפריטים, אחד אחרי השני. אפשר גם ללחוץ Ctrl+Enter.</p><p><b>מהירות</b> מאיצה את המסוע, <b>איפוס</b> מנקה את המפעל, ו<b>רמז</b> עוזר כשנתקעים.</p>'},
+ {sel:'#debugBtn',title:'🐞 דיבאג',html:'<p>דיבאג מריץ את הקוד שורה אחרי שורה. בכל לחיצה על <b>צעד הבא</b> (או F10) מתבצעת שורה אחת, ורואים איזה תנאי יצא <code>True</code> או <code>False</code> ומה הערך של כל משתנה.</p><p><b>סיום הפריט</b> מדלג לפריט הבא, ו<b>המשך בלי עצירה</b> מריץ את השאר כרגיל. ככה מוצאים באגים.</p>'},
+ {sel:'.log',title:'יומן הריצה',html:'<p>כאן רואים מה קרה לכל פריט: איזה תנאי יצא <code>True</code>, איזה <code>False</code>, ואיזה ענף רץ. בזמן הריצה גם השורות בעורך נדלקות אחת אחרי השנייה.</p><p>הכפתור <b>רק נכשלו</b> מציג רק את הפריטים שקיבלו ✗, כדי לגלות מהר מה לא עבד. בכל ריצה חדשה הוא חוזר להציג הכל.</p>'},
+ {sel:'#queue',pos:'above',title:'תור הפריטים',html:'<p>כאן כל הפריטים של השלב. ✓ ירוק אומר שהפריט מוין נכון, ✗ אדום אומר שלא. כדי לעבור שלב, כל הפריטים צריכים ✓.</p>'},
+ {sel:'#levels',pos:'below',title:'השלבים',html:'<p>יש 10 שלבים ומצב חופשי, ועוד 5 אתגרי בונוס שנפתחים רק אחרי שמשלימים את כל 10 השלבים. שלב שהשלמתם מקבל ✓, ואפשר לעבור לכל שלב בלחיצה. הקוד שכתבתם בכל שלב נשמר בדפדפן.</p>'},
+ {sel:'#splitter',optional:true,title:'שינוי גודל',html:'<p>את הפס הזה אפשר לגרור ימינה או שמאלה, כדי לתת יותר מקום לקוד או למפעל. לחיצה כפולה עליו מחזירה לגודל הרגיל.</p>'},
+ {sel:'.top-actions',pos:'below',title:'כתב, שמירה, מסך בהיר ועזרה',html:'<p>הכפתורים <b>A+</b> ו-<b>A−</b> מגדילים ומקטינים את הכתב.</p><p><b>שמירה וטעינה</b> שומר את ההתקדמות שלכם לקובץ. שלחו אותו לעצמכם, ובבית טענו אותו כדי להמשיך מאותה נקודה. שם אפשר גם לאפס הכל ולהתחיל מחדש, ואז הסיור הזה יופיע שוב.</p><p><b>מצב בהיר</b> מחליף את כל האפליקציה, כולל המפעל, לערכה בהירה. הכפתור <b>?</b> מפעיל את הסיור הזה שוב.</p>'},
+ {sel:'#runBtn',final:true,title:'עכשיו תורכם',html:'<p>לחצו על <b>הפעילו את המסוע</b> ותראו את הפריטים עוברים בסורק.</p>'}
+];
+let tourIdx=-1, STEPS=TOUR, tBlock=null, tSpot=null, tBub=null;
+function tourTarget(s){
+  let el=s.sel&&document.querySelector(s.sel);
+  if(el&&!el.getClientRects().length) el=s.fb&&document.querySelector(s.fb);
+  return el||null;
+}
+function startTour(){
+  stopRun(); closeModal();
+  if(!tBlock){
+    tBlock=document.createElement('div'); tBlock.className='tour-block';
+    tSpot=document.createElement('div'); tSpot.className='tour-spot';
+    tBub=document.createElement('div'); tBub.className='tour-bub'; tBub.setAttribute('role','dialog'); tBub.setAttribute('aria-modal','true'); tBub.setAttribute('aria-labelledby','tourTitle');
+    tBub.addEventListener('click',e=>{ const b=e.target.closest('button[data-a]'); if(!b) return; const a=b.dataset.a;
+      if(a==='next') goTour(tourIdx+1); else if(a==='prev') goTour(tourIdx-1); else endTour(); });
+  }
+  document.body.append(tBlock,tSpot,tBub);
+  STEPS=TOUR.filter(s=>!s.optional||tourTarget(s));
+  goTour(0);
+}
+function goTour(k){
+  if(k<0||k>=STEPS.length) return;
+  tourIdx=k; const s=STEPS[k];
+  tBub.className='tour-bub'+(s.sel?'':' wide');
+  const next=s.final?'':`<button type="button" class="btn primary" data-a="next">${k===0?'בואו נתחיל':'הבא'}</button>`;
+  tBub.innerHTML=`<h4 id="tourTitle">${s.title}</h4>${s.html}<div class="tour-foot"><span class="tour-count">${k+1} / ${STEPS.length}</span>${k>0?'<button type="button" class="btn" data-a="prev">הקודם</button>':''}<button type="button" class="btn ghost" data-a="end">${s.final?'סיום':'דלגו'}</button>${next}</div>`;
+  tBlock.classList.toggle('pass',!!s.final); tSpot.classList.toggle('pulse',!!s.final);
+  const el=tourTarget(s); if(el) el.scrollIntoView({block:'nearest',inline:'nearest'});
+  requestAnimationFrame(()=>{ placeTour(); const f=tBub.querySelector('.primary')||tBub.querySelector('[data-a="end"]'); if(f) f.focus({preventScroll:true}); });
+}
+function placeTour(){
+  if(tourIdx<0) return;
+  const s=STEPS[tourIdx], el=tourTarget(s), vw=innerWidth, vh=innerHeight, M=10, G2=14;
+  const bw=tBub.offsetWidth, bh=tBub.offsetHeight, clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+  if(!el){
+    Object.assign(tSpot.style,{left:vw/2+'px',top:vh/2+'px',width:'0px',height:'0px'}); tSpot.classList.add('none');
+    tBub.style.left=(vw-bw)/2+'px'; tBub.style.top=(vh-bh)/2+'px'; return;
+  }
+  tSpot.classList.remove('none');
+  const r0=el.getBoundingClientRect(), pad=6;
+  const r={left:Math.max(4,r0.left-pad),top:Math.max(4,r0.top-pad),right:Math.min(vw-4,r0.right+pad),bottom:Math.min(vh-4,r0.bottom+pad)};
+  Object.assign(tSpot.style,{left:r.left+'px',top:r.top+'px',width:(r.right-r.left)+'px',height:(r.bottom-r.top)+'px'});
+  const cx=clamp((r.left+r.right)/2-bw/2,M,vw-bw-M), cy=clamp((r.top+r.bottom)/2-bh/2,M,vh-bh-M);
+  const opts={
+    left:()=>r.left-G2-bw>=M&&[r.left-G2-bw,cy],
+    right:()=>r.right+G2+bw<=vw-M&&[r.right+G2,cy],
+    below:()=>r.bottom+G2+bh<=vh-M&&[cx,r.bottom+G2],
+    above:()=>r.top-G2-bh>=M&&[cx,r.top-G2-bh]
+  };
+  const order=[s.pos,'left','right','below','above'].filter(Boolean);
+  let xy=null; for(const o of order){ xy=opts[o](); if(xy) break; }
+  if(!xy) xy=[cx,clamp(r.bottom-bh-16,M,vh-bh-M)];
+  tBub.style.left=xy[0]+'px'; tBub.style.top=xy[1]+'px';
+}
+function endTour(){
+  tourIdx=-1; [tBlock,tSpot,tBub].forEach(x=>x&&x.remove());
+  try{ localStorage.setItem('sortFactory.tourSeen','1'); }catch(e){}
+}
+$('helpBtn').onclick=startTour;
+$('runBtn').addEventListener('click',()=>{ if(tourIdx>=0&&STEPS[tourIdx].final) endTour(); });
+addEventListener('resize',()=>requestAnimationFrame(placeTour));
+document.addEventListener('scroll',()=>requestAnimationFrame(placeTour),true);
+document.addEventListener('keydown',e=>{
+  if(tourIdx<0) return;
+  if(e.key==='Escape'){ e.preventDefault(); endTour(); }
+  else if(e.key==='ArrowLeft'&&!STEPS[tourIdx].final){ e.preventDefault(); goTour(tourIdx+1); }
+  else if(e.key==='ArrowRight'){ e.preventDefault(); goTour(tourIdx-1); }
+});
+
+/* ---------- boot ---------- */
+function boot(){
+  if(window.THREE){ try{ init3D(); G=true; }catch(e){ console.error(e); G=null; } }
+  if(!G){
+    let last=performance.now();
+    (function tick(now){ requestAnimationFrame(tick); const sdt=Math.min((now-last)/1000,.05)*SPEEDS[speedIdx]; last=now;
+      for(let k=tweens.length-1;k>=0;k--){ const tw=tweens[k]; tw.t+=sdt; const p=Math.min(1,tw.t/tw.dur); tw.fn(p); if(p>=1){ tweens.splice(k,1); tw.res(); } } })(last);
+    const d=document.createElement('div'); d.className='no3d'; d.textContent='לא הצלחתי לטעון את מנוע התלת-ממד בדפדפן הזה. הקוד, היומן והבדיקה עובדים כרגיל.'; $('stage').prepend(d); }
+  loadLevel(lvIdx);
+  updateThemeBtn(); applyZoom(zoomIdx); setPanelW(panelW,false);
+  let seen=false; try{ seen=localStorage.getItem('sortFactory.tourSeen')==='1'; }catch(e){}
+  if(!seen) setTimeout(startTour,700);
+}
+const fontsReady=document.fonts?Promise.race([document.fonts.load('600 40px "JetBrains Mono"').then(()=>document.fonts.load('500 40px Rubik')),new Promise(r=>setTimeout(r,1800))]):Promise.resolve();
+fontsReady.then(boot,boot);
+})();
+</script>
+</body>
+</html>
