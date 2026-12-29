@@ -779,6 +779,25 @@ const DIR_HEX={left:'#2ec5d3',right:'#ff7a59',straight:'#a78bfa'};
 const I=(color,shape,weight)=>({color,shape,weight});
 const A=n=>`<code class="c-${n}">${n}()</code>`;
 
+/* structure checks for levels that teach one way of writing the code: null when the code fits, otherwise what to fix */
+function walkAst(n,fn){ if(!n||typeof n!=='object') return; if(Array.isArray(n)){ n.forEach(x=>walkAst(x,fn)); return; } fn(n); for(const k of Object.keys(n)) if(k!=='vars'&&k!=='readAs') walkAst(n[k],fn); }
+function hasIfStmt(stmts){ let found=false; walkAst(stmts,n=>{ if(n.t==='if') found=true; }); return found; }
+function namesIn(expr){ const s=new Set(); walkAst(expr,n=>{ if(n.t==='name') s.add(n.n); }); return s; }
+function sendsItem(stmts){ return (stmts||[]).some(s=>s.t==='expr'&&s.e.t==='call'&&ACTIONS.includes(s.e.n)); }
+function needNestedIf(prog){
+  let nested=false;
+  walkAst(prog,n=>{ if(n.t==='if'&&[...n.branches.map(b=>b.body),n.elseB].some(b=>b&&hasIfStmt(b))) nested=true; });
+  return nested?null:"בשלב הזה מתרגלים if בתוך if: בתוך הענף של הקופסה צריך if פנימי (מוזח עוד רמה) שבודק את המשקל. פתרון עם and ו-elif נותן אותה תוצאה, אבל הוא לא מה שהשלב מבקש.";
+}
+function needIfInEveryBranch(prog){
+  const ok=prog.some(s=>s.t==='if'&&s.branches.length>=2&&s.branches.every(b=>hasIfStmt(b.body))&&(!s.elseB||hasIfStmt(s.elseB)));
+  return ok?null:"בשלב הזה צריך if חיצוני לפי הצבע, ובתוך כל אחד מהענפים שלו (גם ב-else) if פנימי משלו. פתרון בלי קינון נותן אותה תוצאה, אבל הוא לא מה שהשלב מבקש.";
+}
+function needDecisionByPrice(prog){
+  let decided=false, other=false;
+  walkAst(prog,n=>{ if(n.t!=='if') return; n.branches.forEach(b=>{ if(!sendsItem(b.body)) return; decided=true; const used=namesIn(b.cond); if(!used.has('price')||['weight','shape','color'].some(v=>used.has(v))) other=true; }); });
+  return decided&&!other?null:"בשלב הזה קודם מחשבים את price, ורק אחר כך מחליטים לפיו. התנאים שמובילים ל-left(), right() או straight() צריכים לבדוק רק את price, בלי weight, shape או color.";
+}
 const LEVELS=[
  {id:1,name:'ה-if הראשון',
   intro:'הקוד רץ מחדש על כל פריט שמגיע לסורק. כרגע יש בו רק if. הריצו וראו מה קורה לפריטים שאינם אדומים.',
@@ -841,6 +860,7 @@ const LEVELS=[
   goal:[`קופסה שמשקלה מעל 10 ← ${A('left')}`,`קופסה שמשקלה 10 ומטה ← ${A('straight')}`,`כל מה שאינו קופסה ← ${A('right')}`],
   hint:'בתוך הענף של הקופסה צריך לשאול שאלה נוספת, על המשקל. מה יבוא במקום ה-pass? זכרו שהשורות שבתוך if פנימי מוזחות רמה נוספת.',
   starter:'if shape == "box":\n    pass  # החליפו את pass ב-if נוסף לפי המשקל\nelse:\n    right()\n',
+  check:needNestedIf,
   expect:it=>it.shape==='box'?(it.weight>10?'left':'straight'):'right',
   items:[I('red','box',14),I('blue','box',6),I('green','ball',12),I('yellow','box',10),I('red','cone',3),I('blue','box',11),I('yellow','ball',18),I('green','box',1)]},
  {id:10,name:'אתגר הבוס',
@@ -869,6 +889,7 @@ const LEVELS=[
   goal:['<code>price = weight * 3</code>','כדור: מוסיפים 10 ל-<code>price</code>',`<code>price</code> מעל 40 ← ${A('left')}`,`<code>price</code> מ-20 עד 40 ← ${A('straight')}`,`<code>price</code> מתחת ל-20 ← ${A('right')}`],
   hint:'קודם מחשבים, ואחר כך מחליטים. אחרי החישוב שכבר כתוב, הוסיפו בדיקה שמעדכנת את price רק לכדורים (יש אופרטור קצר להוספה למשתנה). רק אחרי ש-price סופי, כתבו מבנה חדש שמחליט לפיו. בדיבאג אפשר לראות את price משתנה.',
   starter:'price = weight * 3\n# כדור: מוסיפים 10 ל-price\n\n# עכשיו מחליטים לאן לשלוח, לפי price\n\n',
+  check:needDecisionByPrice,
   expect:it=>{const p=it.weight*3+(it.shape==='ball'?10:0); return p>40?'left':p>=20?'straight':'right';},
   items:[I('red','ball',10),I('blue','box',14),I('green','ball',11),I('yellow','cone',7),I('red','box',6),I('blue','ball',3),I('green','cone',13),I('yellow','ball',4),I('red','cone',5)]},
  {id:104,num:14,adv:true,name:'כל צבע והכלל שלו',
@@ -876,6 +897,7 @@ const LEVELS=[
   goal:[`אדום: מעל 10 ← ${A('left')}, אחרת ← ${A('right')}`,`כחול: כדור ← ${A('left')}, אחרת ← ${A('straight')}`,`ירוק או צהוב: משקל זוגי ← ${A('straight')}, אחרת ← ${A('right')}`],
   hint:'התחילו משלד של שלושה ענפים לפי הצבע, עם pass בכל אחד, והריצו כדי לוודא שאין שגיאות. אחר כך החליפו כל pass ב-if קטן משלו. לכלל של המשקל הזוגי, נזכרו מה עשיתם בשלב 8.',
   starter:'# אדום: מעל 10 → left(), אחרת → right()\n# כחול: כדור → left(), אחרת → straight()\n# ירוק או צהוב: משקל זוגי → straight(), אחרת → right()\n\n',
+  check:needIfInEveryBranch,
   expect:it=>it.color==='red'?(it.weight>10?'left':'right'):it.color==='blue'?(it.shape==='ball'?'left':'straight'):(it.weight%2===0?'straight':'right'),
   items:[I('red','box',15),I('red','ball',6),I('red','cone',10),I('red','ball',11),I('blue','ball',3),I('blue','box',18),I('blue','cone',9),I('green','box',8),I('green','ball',7),I('yellow','cone',12),I('yellow','box',5)]},
  {id:105,num:15,adv:true,name:'הבוס הסופי',
@@ -901,7 +923,7 @@ const store={
 const state=store.get(); state.done=state.done||{}; state.code=state.code||{};
 let lvIdx=Math.min(state.last||0,LEVELS.length-1), level=LEVELS[lvIdx], runItems=[];
 let running=false, runToken=0, speedIdx=0; const SPEEDS=[1,2,4];
-let marks={}, runView=false, runMix=[];
+let marks={}, runView=false, runMix=[], runStruct=null;
 
 const $=id=>document.getElementById(id);
 const codeEl=$('code'), hl=$('hl'), gutter=$('gutter'), errBox=$('errBox'), logEl=$('log');
@@ -1184,6 +1206,7 @@ function verdictText(o){
   if(o.reason==='error') return `✗ הקוד נעצר בשגיאה בשורה ${o.res.error.line||'?'}, אז הפריט נפל לתקלה.`;
   if(o.reason==='none') return '✗ אף פקודה לא הופעלה, אז הפריט נפל לתקלה. כל התנאים היו False ולא היה else שיתפוס אותו.';
   if(o.reason==='multi') return `✗ הפריט קיבל ${o.res.actions.length} פקודות (${o.res.actions.map(a=>`<code>${a}()</code>`).join(' ואז ')}) ונתקע. כדי שרק ענף אחד ירוץ, משתמשים ב-elif.`;
+  if(o.reason==='struct') return '✗ הפריט הגיע לפח הנכון, אבל הקוד עוד לא כתוב בדרך שהשלב מבקש.';
   if(o.reason==='parens') return '✗ הפריט הגיע לפח הנכון, אבל הקוד עוד לא מתקבל: יש בו and ו-or בלי סוגריים.';
   return `✗ נשלח ${HEB[o.dest]} עם <code>${o.dest}()</code>, אבל לפי הכלל היה צריך <code>${o.exp}()</code>.`;
 }
@@ -1276,6 +1299,7 @@ async function processItem(it,k,n,prog,token){
   const exp=level.sandbox?null:level.expect(it);
   let ok=!!dest&&(level.sandbox||dest===exp);
   if(ok&&runMix.length){ ok=false; reason='parens'; }
+  else if(ok&&runStruct){ ok=false; reason='struct'; }
   if(G){
     scanning=false; setLamp(dest?DIR_HEX[dest]:'#ff5d5d',2.5);
     beltOn.main=true; await moveX(m,T.x,4.4); beltOn.main=false;
@@ -1287,6 +1311,7 @@ async function processItem(it,k,n,prog,token){
   entry.classList.remove('cur'); entry.classList.add(ok?'ok':'bad'); updateBadCount();
   const vd=entry.querySelector('.e-verdict'); vd.className='e-verdict '+(ok?'ok':'bad'); vd.innerHTML=verdictText(o);
   if(runMix.length) vd.innerHTML+=`<div class="tip">${parensTip(runMix[0])}</div>`;
+  else if(runStruct) vd.innerHTML+=`<div class="tip">${esc(runStruct)}</div>`;
   $('hudVerdict').className='hud-verdict '+(ok?'ok':'bad'); $('hudVerdict').textContent=ok?'✓ נכון':'✗ לא נכון';
   setQ(k,ok?'ok':'bad');
   return ok;
@@ -1299,6 +1324,7 @@ async function run(debug){
   try{ prog=parseProgram(codeEl.value); }catch(e){ showErr(e); return; }
   if(!prog.length){ showErr({message:'הקוד ריק. כתבו לפחות if אחד.'}); return; }
   runMix=level.sandbox?[]:implicitMix(prog);
+  runStruct=level.check?level.check(prog):null;
   if(level.sandbox) runItems=randomItems(8);
   if(G) clearScene();
   renderQueue(runItems); logEl.innerHTML=''; setLogFilter('all'); updateBadCount();
@@ -1340,6 +1366,8 @@ function finish(good,n){
     else if(level.id===105)
       openModal('ניצחתם את הבוס הסופי!',`כל ${n} הפריטים מוינו נכון. עברתם את כל אתגרי הבונוס.`,[['למצב חופשי',()=>loadLevel(nk),'primary'],['להישאר כאן',closeModal,'']]);
     else openModal('השלב הושלם!',`כל ${n} הפריטים מוינו נכון.`,nk>=0?[['לשלב הבא',()=>loadLevel(nk),'primary'],['להישאר כאן',closeModal,'']]:[['סגירה',closeModal,'primary']]);
+  } else if(runStruct&&!runMix.length){
+    openModal('כמעט! חסר עוד דבר אחד',runStruct,[['לתקן את הקוד',()=>{closeModal();codeEl.focus();},'primary']]);
   } else if(runMix.length){
     openModal('חסרים סוגריים','',[['לתקן את הקוד',()=>{closeModal();codeEl.focus();},'primary']]);
     $('mText').innerHTML=parensExplain(runMix);
