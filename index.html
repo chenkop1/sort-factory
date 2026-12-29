@@ -532,6 +532,19 @@ function exprStr(e){
   }
   return e.paren?'('+s+')':s;
 }
+/* every place (condition or assignment) that mixes and/or without parentheses: [{line, readAs}] */
+function implicitMix(prog){
+  const out=[];
+  const walk=(n,line)=>{
+    if(!n||typeof n!=='object') return;
+    if(Array.isArray(n)){ n.forEach(x=>walk(x,line)); return; }
+    if(typeof n.line==='number') line=n.line;
+    if(n.t==='or'&&[n.a,n.b].some(x=>x&&x.t==='and'&&!x.paren)){ if(!out.some(m=>m.line===line)) out.push({line,readAs:exprStr(n)}); return; }
+    for(const k of Object.keys(n)) if(k!=='vars'&&k!=='readAs') walk(n[k],line);
+  };
+  walk(prog,null);
+  return out;
+}
 function parseProgram(code){
   const raw=code.replace(/\t/g,'    ').split('\n');
   const L=[];
@@ -752,14 +765,14 @@ function formatCode(code){
   try{ if(stripLines(parseProgram(result))!==stripLines(ast)) return {error:null,unsafe:true}; }catch(e){ return {error:null,unsafe:true}; }
   return {code:result};
 }
-(typeof window!=='undefined'?window:globalThis).Py={parseProgram,runProgram,pyRepr,truthy,formatCode,ACTIONS,ITEM_VARS};
+(typeof window!=='undefined'?window:globalThis).Py={parseProgram,runProgram,pyRepr,truthy,formatCode,implicitMix,ACTIONS,ITEM_VARS};
 })();
 </script>
 
 <!-- ===== Levels, editor, 3D factory ===== -->
 <script>
 (function(){
-const {parseProgram,runProgram,pyRepr,ACTIONS,ITEM_VARS}=window.Py;
+const {parseProgram,runProgram,pyRepr,implicitMix,ACTIONS,ITEM_VARS}=window.Py;
 const HEB={left:'שמאלה',right:'ימינה',straight:'ישר'};
 const COLOR_HEX={red:'#e5484d',blue:'#3b82f6',green:'#2fb36b',yellow:'#f6c41a'};
 const DIR_HEX={left:'#2ec5d3',right:'#ff7a59',straight:'#a78bfa'};
@@ -850,7 +863,7 @@ const LEVELS=[
   hint:'בדקו פריט שהוא כדור קל: למה הוא נשלח ימינה? פייתון מחבר קודם את ה-and ורק אחר כך את ה-or. איך במתמטיקה מכריחים חלק מהביטוי להתחשב ראשון?',
   starter:'if shape == "ball" or shape == "cone" and weight > 10:\n    right()\nelse:\n    left()\n',
   expect:it=>(it.shape==='ball'||it.shape==='cone')&&it.weight>10?'right':'left',
-  items:[I('red','ball',4),I('blue','cone',15),I('green','box',18),I('yellow','ball',12),I('red','cone',6),I('blue','ball',2),I('green','cone',11),I('yellow','box',14)]},
+  items:[I('red','ball',4),I('blue','cone',15),I('green','box',18),I('yellow','ball',12),I('red','cone',6),I('green','ball',10),I('blue','ball',2),I('green','cone',11),I('yellow','box',14)]},
  {id:103,num:13,adv:true,name:'מחשבון משלוחים',
   intro:'לפעמים קודם מחשבים ערך עזר, ורק אחר כך מחליטים. כאן מחשבים את מחיר המשלוח ושומרים אותו במשתנה price.',
   goal:['<code>price = weight * 3</code>','כדור: מוסיפים 10 ל-<code>price</code>',`<code>price</code> מעל 40 ← ${A('left')}`,`<code>price</code> מ-20 עד 40 ← ${A('straight')}`,`<code>price</code> מתחת ל-20 ← ${A('right')}`],
@@ -864,7 +877,7 @@ const LEVELS=[
   hint:'התחילו משלד של שלושה ענפים לפי הצבע, עם pass בכל אחד, והריצו כדי לוודא שאין שגיאות. אחר כך החליפו כל pass ב-if קטן משלו. לכלל של המשקל הזוגי, נזכרו מה עשיתם בשלב 8.',
   starter:'# אדום: מעל 10 → left(), אחרת → right()\n# כחול: כדור → left(), אחרת → straight()\n# ירוק או צהוב: משקל זוגי → straight(), אחרת → right()\n\n',
   expect:it=>it.color==='red'?(it.weight>10?'left':'right'):it.color==='blue'?(it.shape==='ball'?'left':'straight'):(it.weight%2===0?'straight':'right'),
-  items:[I('red','box',15),I('red','ball',6),I('red','cone',10),I('blue','ball',3),I('blue','box',18),I('blue','cone',9),I('green','box',8),I('green','ball',7),I('yellow','cone',12),I('yellow','box',5)]},
+  items:[I('red','box',15),I('red','ball',6),I('red','cone',10),I('red','ball',11),I('blue','ball',3),I('blue','box',18),I('blue','cone',9),I('green','box',8),I('green','ball',7),I('yellow','cone',12),I('yellow','box',5)]},
  {id:105,num:15,adv:true,name:'הבוס הסופי',
   intro:'חמישה כללים, והסדר שלהם חשוב: כלל חל רק אם אף כלל לפניו לא חל.',
   goal:[`משקל 20 בדיוק ← ${A('straight')} (גובר על הכול)`,`קונוס צהוב או קונוס אדום ← ${A('left')}`,`משקל 8 עד 14 (כולל) ← ${A('right')}`,`כל מה שאינו ירוק ← ${A('left')}`,`כל השאר ← ${A('straight')}`],
@@ -888,7 +901,7 @@ const store={
 const state=store.get(); state.done=state.done||{}; state.code=state.code||{};
 let lvIdx=Math.min(state.last||0,LEVELS.length-1), level=LEVELS[lvIdx], runItems=[];
 let running=false, runToken=0, speedIdx=0; const SPEEDS=[1,2,4];
-let marks={}, runView=false;
+let marks={}, runView=false, runMix=[];
 
 const $=id=>document.getElementById(id);
 const codeEl=$('code'), hl=$('hl'), gutter=$('gutter'), errBox=$('errBox'), logEl=$('log');
@@ -1171,7 +1184,15 @@ function verdictText(o){
   if(o.reason==='error') return `✗ הקוד נעצר בשגיאה בשורה ${o.res.error.line||'?'}, אז הפריט נפל לתקלה.`;
   if(o.reason==='none') return '✗ אף פקודה לא הופעלה, אז הפריט נפל לתקלה. כל התנאים היו False ולא היה else שיתפוס אותו.';
   if(o.reason==='multi') return `✗ הפריט קיבל ${o.res.actions.length} פקודות (${o.res.actions.map(a=>`<code>${a}()</code>`).join(' ואז ')}) ונתקע. כדי שרק ענף אחד ירוץ, משתמשים ב-elif.`;
+  if(o.reason==='parens') return '✗ הפריט הגיע לפח הנכון, אבל הקוד עוד לא מתקבל: יש בו and ו-or בלי סוגריים.';
   return `✗ נשלח ${HEB[o.dest]} עם <code>${o.dest}()</code>, אבל לפי הכלל היה צריך <code>${o.exp}()</code>.`;
+}
+function parensTip(m){
+  return `בשורה ${m.line} יש <code dir="ltr">and</code> ו-<code dir="ltr">or</code> בלי סוגריים. פייתון מחשב קודם את ה-and (כמו שכפל מחושב לפני חיבור), ולכן קורא את זה כך: <code dir="ltr">${readAsHtml(m.readAs)}</code> (את הסוגריים האדומים פייתון הוסיף בעצמו). כשמשלבים and ו-or חובה לשים סוגריים סביב החלק שצריך להיבדק קודם, גם אם הפח יצא נכון.`;
+}
+function parensExplain(mix){
+  const lines=mix.map(m=>m.line).join(', ');
+  return `<span style="display:block;text-align:start;line-height:1.7">${mix.length>1?'בשורות':'בשורה'} ${lines} יש תנאי שמשלב <code dir="ltr">and</code> ו-<code dir="ltr">or</code> בלי סוגריים, ולכן הקוד לא מתקבל, גם אם חלק מהפריטים הגיעו לפח הנכון.<br><br>בפייתון <code dir="ltr">and</code> נבדק לפני <code dir="ltr">or</code>, כמו שכפל מחושב לפני חיבור. למשל, התנאי<br><code dir="ltr">color == "red" or color == "blue" and weight > 10</code><br>נקרא כמו<br><code dir="ltr">color == "red" or (color == "blue" and weight > 10)</code><br>ולכן גם פריט אדום ששוקל 3 עובר אותו. אם התכוונתם "אדום או כחול, וגם כבד מ-10", כותבים:<br><code dir="ltr">(color == "red" or color == "blue") and weight > 10</code><br><br>שימו סוגריים סביב החלק שצריך להיבדק קודם, והריצו שוב. ביומן מופיע איך פייתון קרא את התנאי שלכם.</span>`;
 }
 
 /* ---------- run flow ---------- */
@@ -1253,7 +1274,8 @@ async function processItem(it,k,n,prog,token){
   let dest=null, reason='';
   if(res.error) reason='error'; else if(!res.actions.length) reason='none'; else if(res.actions.length>1) reason='multi'; else dest=res.actions[0];
   const exp=level.sandbox?null:level.expect(it);
-  const ok=!!dest&&(level.sandbox||dest===exp);
+  let ok=!!dest&&(level.sandbox||dest===exp);
+  if(ok&&runMix.length){ ok=false; reason='parens'; }
   if(G){
     scanning=false; setLamp(dest?DIR_HEX[dest]:'#ff5d5d',2.5);
     beltOn.main=true; await moveX(m,T.x,4.4); beltOn.main=false;
@@ -1264,8 +1286,7 @@ async function processItem(it,k,n,prog,token){
   const o={ok,dest,exp,reason,res};
   entry.classList.remove('cur'); entry.classList.add(ok?'ok':'bad'); updateBadCount();
   const vd=entry.querySelector('.e-verdict'); vd.className='e-verdict '+(ok?'ok':'bad'); vd.innerHTML=verdictText(o);
-  const mixed=!ok&&res.trace.find(ev=>ev.kind==='cond'&&ev.readAs);
-  if(mixed) vd.innerHTML+=`<div class="tip">בתנאי בשורה ${mixed.line} יש <code dir="ltr">and</code> ו-<code dir="ltr">or</code> בלי סוגריים. פייתון מחשב קודם את ה-and, כמו שכפל מחושב לפני חיבור, ולכן הוסיף סוגריים בעצמו (הם מסומנים באדום ביומן). זה מה שהתכוונתם?</div>`;
+  if(runMix.length) vd.innerHTML+=`<div class="tip">${parensTip(runMix[0])}</div>`;
   $('hudVerdict').className='hud-verdict '+(ok?'ok':'bad'); $('hudVerdict').textContent=ok?'✓ נכון':'✗ לא נכון';
   setQ(k,ok?'ok':'bad');
   return ok;
@@ -1277,6 +1298,7 @@ async function run(debug){
   let prog;
   try{ prog=parseProgram(codeEl.value); }catch(e){ showErr(e); return; }
   if(!prog.length){ showErr({message:'הקוד ריק. כתבו לפחות if אחד.'}); return; }
+  runMix=level.sandbox?[]:implicitMix(prog);
   if(level.sandbox) runItems=randomItems(8);
   if(G) clearScene();
   renderQueue(runItems); logEl.innerHTML=''; setLogFilter('all'); updateBadCount();
@@ -1318,6 +1340,9 @@ function finish(good,n){
     else if(level.id===105)
       openModal('ניצחתם את הבוס הסופי!',`כל ${n} הפריטים מוינו נכון. עברתם את כל אתגרי הבונוס.`,[['למצב חופשי',()=>loadLevel(nk),'primary'],['להישאר כאן',closeModal,'']]);
     else openModal('השלב הושלם!',`כל ${n} הפריטים מוינו נכון.`,nk>=0?[['לשלב הבא',()=>loadLevel(nk),'primary'],['להישאר כאן',closeModal,'']]:[['סגירה',closeModal,'primary']]);
+  } else if(runMix.length){
+    openModal('חסרים סוגריים','',[['לתקן את הקוד',()=>{closeModal();codeEl.focus();},'primary']]);
+    $('mText').innerHTML=parensExplain(runMix);
   } else {
     openModal(`${good} מתוך ${n}`,'פתחו ביומן את הפריטים שמסומנים ב-✗, בדקו איזה ענף רץ ולמה, תקנו את הקוד והריצו שוב.',[['לתקן את הקוד',()=>{closeModal();codeEl.focus();},'primary']]);
   }
